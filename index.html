@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b1033">
+<title>DAWG DAZE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,700;1,700&display=swap">
+<link rel="stylesheet" href="src/ui.css">
+<style>
+  /* Inline so the loading curtain paints before any JS or external CSS. */
+  html,body{margin:0;height:100%;background:#120a24;overflow:hidden;color:#fff;font-family:'Chakra Petch',system-ui,sans-serif}
+  #curtain{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 35%,#3b2470 0%,#1b1033 55%,#0b0617 100%);transition:opacity .8s}
+  #curtain.gone{opacity:0;pointer-events:none}
+  #curtain .logo{font-style:italic;font-weight:700;font-size:clamp(44px,11vw,120px);letter-spacing:.02em;line-height:.9;
+    background:linear-gradient(180deg,#fff 0%,#e8e0ff 45%,#b7a57a 50%,#fff3cf 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 4px 0 #2a1650) drop-shadow(0 0 18px rgba(150,110,255,.55));transform:skew(-6deg)}
+  #curtain .sub{opacity:.7;letter-spacing:.35em;font-size:clamp(11px,2.4vw,15px);margin-top:10px;text-transform:uppercase}
+  #bar{width:min(420px,72vw);height:10px;margin-top:42px;border:2px solid rgba(255,255,255,.55);border-radius:6px;padding:2px;transform:skew(-12deg)}
+  #bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4b2e83,#9d7cf0,#b7a57a);border-radius:3px;transition:width .25s}
+  #loadmsg{margin-top:14px;font-size:13px;opacity:.7;min-height:1.3em;text-align:center;padding:0 16px}
+  #loaderr{margin-top:12px;color:#fff;max-width:520px;text-align:center;font-size:14px;padding:0 16px;display:none}
+  #canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<div id="curtain">
+  <div class="logo">DAWG DAZE</div>
+  <div class="sub">A U-District open world</div>
+  <div id="bar"><i></i></div>
+  <div id="loadmsg">Starting…</div>
+  <div id="loaderr"></div>
+</div>
+
+<!-- Title screen (over a live flyover) -->
+<div id="title" class="hidden">
+  <div class="t-logo">DAWG DAZE</div>
+  <div class="t-sub">Seattle · University District</div>
+  <div class="t-menu">
+    <button data-act="play" class="t-btn primary">Play</button>
+    <button data-act="custom" class="t-btn">Customize</button>
+    <button data-act="settings" class="t-btn">Settings</button>
+  </div>
+  <div class="t-flyover" id="flyname"></div>
+  <div class="t-foot">Unofficial fan game · not affiliated with the University of Washington · Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="banner"><div class="b-kicker"></div><div class="b-name"></div></div>
+  <div id="place"></div>
+  <div id="clock"></div>
+  <div id="minimap-wrap"><canvas id="minimap" width="200" height="200"></canvas><div class="mm-n">N</div></div>
+  <div id="stamps"></div>
+  <div id="prompt"></div>
+  <div id="toast"></div>
+  <div id="waypoint"><div class="wp-arrow">▲</div><div class="wp-d"></div></div>
+  <div id="osm">© OpenStreetMap contributors</div>
+  <div id="hints">WASD move · Shift sprint · Space jump · E interact · Q whistle for Dubs · F throw ball · M map · P passport · Esc menu</div>
+</div>
+
+<div id="infocard" class="panel hidden"></div>
+<div id="dialog" class="panel hidden"></div>
+<div id="mapview" class="hidden"><canvas id="bigmap"></canvas><div id="map-side" class="panel"></div><button class="close" data-close="mapview">✕</button></div>
+<div id="passport" class="panel hidden"></div>
+<div id="settings" class="panel hidden"></div>
+<div id="custom" class="panel hidden"></div>
+<div id="pause" class="panel hidden"></div>
+
+<!-- Touch controls -->
+<div id="touch" class="hidden">
+  <div id="stick"><div id="nub"></div></div>
+  <div id="tbtns">
+    <button data-k="interact">E</button>
+    <button data-k="jump">⤒</button>
+    <button data-k="whistle" aria-label="Whistle for Dubs">♪</button>
+    <button data-k="ball">●</button>
+    <button data-k="sprint">»</button>
+    <button data-k="map">▦</button>
+    <button data-k="menu">≡</button>
+  </div>
+</div>
+
+<script>
+  // Before modules load: catch fatal errors onto the curtain.
+  window.__fail = function (msg) {
+    var e = document.getElementById('loaderr'); e.style.display = 'block'; e.textContent = msg;
+    document.getElementById('loadmsg').textContent = 'Could not start.';
+  };
+  window.addEventListener('error', function (ev) { if (!window.__booted) window.__fail('Error: ' + (ev.message || ev.error)); });
+  window.addEventListener('unhandledrejection', function (ev) { if (!window.__booted) window.__fail('Error: ' + (ev.reason && ev.reason.message || ev.reason)); });
+  (function () { var c = document.createElement('canvas'); if (!c.getContext('webgl2')) window.__fail('This game needs WebGL 2, which this browser or device does not provide.'); })();
+  setTimeout(function () { if (!window.__booted) document.getElementById('loadmsg').textContent += ' (still building the world — phones can take a little longer)'; }, 12000);
+</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

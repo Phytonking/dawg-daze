@@ -1,0 +1,16 @@
+node_modules/
+.mapillary-token
+.env*
+labs/
+data/osm.json
+data/height.bin
+data/height.u16
+data/cache/
+dist/
+data/world.json
+data/height.u16
+labs/
+SKILL.md
+references/
+.DS_Store
+.claude/
