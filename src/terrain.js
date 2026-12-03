@@ -131,6 +131,8 @@ export function buildTerrain(scene, world, quality) {
       const near = (x, z, d) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const h of sp.get((Math.floor(x / C) + i) + ',' + (Math.floor(z / C) + j)) || []) if (Math.hypot(h[0] - x, h[1] - z) < d) return true; return false; };
       const add = (x, z) => { const k = key(x, z); if (!sp.has(k)) sp.set(k, []); sp.get(k).push([x, z]); };
       for (let i = 0; i < world.props.length; i += 3) if (world.props[i] === 'lamp') add(world.props[i + 1] / 10, world.props[i + 2] / 10);
+      const bg = new Set(); for (const b of world.buildings) { if (b.h < 4) continue; for (let i = 0; i < b.r.length; i += 2) bg.add(Math.floor(b.r[i] / 10 / 40) + ',' + Math.floor(b.r[i + 1] / 10 / 40)); }
+      const nearBld = (x, z) => { const gx = Math.floor(x / 40), gz = Math.floor(z / 40); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (bg.has((gx + i) + ',' + (gz + j))) return true; return false; };
       for (const r of world.roads) {
         if (r.k !== 'walk' && r.k !== 'mall') continue;
         let acc = 13;
@@ -139,7 +141,7 @@ export function buildTerrain(scene, world, quality) {
           const nx = -(bz - az) / L, nz = (bx - ax) / L;
           for (let t = 0; t < L; t += 1) { acc += 1; if (acc < 26) continue;
             const x = ax + (bx - ax) * t / L + nx * (r.w / 2 + 0.6), z = az + (bz - az) * t / L + nz * (r.w / 2 + 0.6);
-            if (!inCampus(x, z) || near(x, z, 16)) continue;
+            if (!inCampus(x, z) || near(x, z, 16) || !nearBld(x, z)) continue; // no lamps on nature trails (Union Bay Natural Area)
             acc = 0; add(x, z); world.props.push('lamp', Math.round(x * 10), Math.round(z * 10)); }
         }
       }
@@ -315,6 +317,13 @@ export function buildTerrain(scene, world, quality) {
   const water = new THREE.Mesh(new THREE.PlaneGeometry(24000, 24000, 1, 1).rotateX(-Math.PI / 2), waterMat);
   water.position.y = WATER; water.name = 'water';
   group.add(water);
+  // raised pools (other than Drumheller, which has its own landmark water): a water surface just under the rim, same shader
+  for (const p of pools) {
+    if (world.fountainWaterY !== undefined && p.bb[0] < 160 && p.bb[2] > 110 && p.bb[1] < 270 && p.bb[3] > 225) continue;
+    const pts = []; for (let i = 0; i < p.r.length; i += 2) pts.push(new THREE.Vector2(p.r[i] / 10, -p.r[i + 1] / 10));
+    const g = new THREE.ShapeGeometry(new THREE.Shape(pts)).rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, waterMat); m.position.y = p.rim - 0.15; m.name = 'pool'; group.add(m);
+  }
   scene.add(group);
 
   let lastPick = new THREE.Vector3(1e9, 0, 0);
