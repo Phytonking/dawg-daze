@@ -85,8 +85,8 @@ export const CAMPUS_E = {
   // ---------------------------------------------------------------- north of 45th-side / Thomson-Music-Clark (x >= 250)
   w30896795: { roofC: 0x5a6460, surround: 0xddd2bc, pitch: 1.1, roof: 'gable', wall: 0x8e5440, trim: 0xddd2bc, tile: 0, win: 0, floor: 3.8, note: 'M: Mapillary campus pano checked; Thomson Hall: dark red-brown (purple-cast) brick, cream cast-stone bays. M:1481822513592927 (2026-03)' },
   w26447631: { wall: 0x8e5a44, trim: 0xdcd0b4, roofC: 0x5c6468, tile: 0, win: 0, floor: 4.2, roof: 'gable', note: 'Music Bldg: variegated brown-red brick, cream cast stone, grey slate gable. M:3396905400463744 (2025-09, sunlit)' },
-  w56008700: { pitch: 1.3, surround: 0xe2d8c0, wall: 0xa45a40, trim: 0xe2d8c0, roofC: 0x4f565e, tile: 0, win: 0, floor: 3.8, roof: 'hip', note: 'Lewis Hall (1896): kept NAMED palette, distant view only. M:880463593071800 (2021-07)' },
-  w56008702: { pitch: 1.3, surround: 0xe2d8c0, wall: 0xa45a40, trim: 0xe2d8c0, roofC: 0x4f565e, tile: 0, win: 0, floor: 3.8, roof: 'hip', note: 'Clark Hall (1896): NAMED palette kept (M:1836224100309011, 2025-09, oblique)' },
+  w56008700: { gables: { every: 9, w: 3.6, h: 3.0, d: 2.6 }, pitch: 1.3, surround: 0xe2d8c0, wall: 0xa45a40, trim: 0xe2d8c0, roofC: 0x4f565e, tile: 0, win: 0, floor: 3.8, roof: 'hip', note: 'Lewis Hall (1896): kept NAMED palette, distant view only. M:880463593071800 (2021-07)' },
+  w56008702: { gables: { every: 9, w: 3.6, h: 3.0, d: 2.6 }, pitch: 1.3, surround: 0xe2d8c0, wall: 0xa45a40, trim: 0xe2d8c0, roofC: 0x4f565e, tile: 0, win: 0, floor: 3.8, roof: 'hip', note: 'Clark Hall (1896): NAMED palette kept (M:1836224100309011, 2025-09, oblique)' },
   w605422325: { wall: 0x8a6a4e, trim: 0x3e3a36, roofC: 0x5a5c5e, tile: 3, win: 1, floor: 4.5, roof: 'gable', note: 'Intellectual House (2015): cedar-clad longhouse, inferred' },
   w223482578: { wall: 0xd6d2c6, trim: 0x5a5e62, roofC: 0x4f4c4a, tile: 3, win: 0, roof: 'hip', note: 'house, inferred' },
 

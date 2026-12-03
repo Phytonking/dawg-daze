@@ -39,7 +39,7 @@ export const CAMPUS_W = {
     note: 'Art Building: tan-brown brick, pinkish terra-cotta tracery, slate gables, copper-capped tower. C:"University of Washington Art Building IMG8206 photo by Jeanette-Mills.jpg"' },
 
   // ================================================================ central campus
-  w30922695: { pitch: 1.3, surround: 0xd6c8a6, surround: 0xe2d8c0, wall: 0xb0603f, trim: 0xd4c4a6, roofC: 0x5a5f64, tile: 0, win: 0, floor: 4.2, roof: 'hip',
+  w30922695: { gables: { every: 10, w: 3.2, h: 2.6, d: 2.4 }, pitch: 1.3, surround: 0xd6c8a6, surround: 0xe2d8c0, wall: 0xb0603f, trim: 0xd4c4a6, roofC: 0x5a5f64, tile: 0, win: 0, floor: 4.2, roof: 'hip',
     note: 'Parrington Hall: orange-red brick Romanesque, arched windows, grey hip roofs. C:"Univ of Wash Parrington Hall 04A.jpg"' },
   w1491155057: { pitch: 1.1, surround: 0xe2d8c0, wall: 0xae7e5c, trim: 0xd6c8a8, roofC: 0x5f6e68, tile: 0, win: 0, floor: 4.4, roof: 'gable',
     note: 'Mary Gates Hall: tan/orange variegated brick, cream stone, slate gables. C:"Mary Gates Hall, April 2008.jpg" (low sun), C:"UDub Fountain Mary Gates Hall.jpg"' },
