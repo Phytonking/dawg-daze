@@ -14,6 +14,11 @@
 const CREAM = 0xdcd2ba, WHITE = 0xe3dfd4, OCHRE = 0xd0a95e, TAN = 0xc9b089, GREYP = 0xaeb0ae, REDBR = 0x8e4e3c, BRNBR = 0x7f5a46, GREENP = 0x6a8a5c;
 
 export const BY_ID = {
+  w449301234: { wall: 0x8a8e94, trim: 0x2e3236, frame: 0x2a2d30, tile: 7, win: 0, roof: 'flat', note: 'Twelve at U District (West): grey panel tower. M: Mapillary street photo' },
+  w449301235: { wall: 0xd6cdb8, trim: 0x5a5e62, lowerWall: 0x3a3c3e, lowerH: 4.2, tile: 4, win: 0, roof: 'flat', note: 'Twelve at U District (East): cream with curved corner, dark base. M: Mapillary street photo' },
+  w449301236: { wall: 0x4e5a68, trim: 0x8a8e94, frame: 0x2a2d30, tile: 5, win: 3, roof: 'flat', note: 'Residence Inn: dark blue-grey glass grid. M: Mapillary street photo' },
+  w730994612: { wall: 0x5a7c88, trim: 0xd8d4cc, lowerWall: 0x8a3a30, lowerH: 4, tile: 7, win: 0, ground: 1, roof: 'flat', note: 'Ori on the Ave: teal-grey panels over shopfront. M: Mapillary street photo' },
+  w753208457: { wall: 0xd8d8d4, trim: 0x2e3236, lowerWall: 0x3a2a24, lowerH: 5, tile: 7, win: 0, ground: 1, roof: 'flat', note: 'NOLAN: white/dark-grey panels over Safeway. M: Mapillary street photo' },
   w321087127: { wall: 0x9a5240, trim: 0xd8ccb8, tile: 0, win: 0, roof: 'flat', note: 'Gossett Place: red-brown brick with balconies. M: Mapillary street photo' },
   w99776139: { wall: 0x6a8098, trim: 0x2e3236, frame: 0x2a2d30, tile: 7, win: 0, roof: 'flat', note: 'Arbora Court: blue-grey panel modern block, wood base. M: Mapillary street photo' },
   w216872738: { wall: 0x8a80a0, trim: 0xe8c030, frame: 0xf0ece4, tile: 7, win: 0, roof: 'flat', note: 'Lightbox: lavender-grey panels with yellow bays. M: Mapillary street photo' },
