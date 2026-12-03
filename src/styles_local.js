@@ -14,6 +14,8 @@
 const CREAM = 0xdcd2ba, WHITE = 0xe3dfd4, OCHRE = 0xd0a95e, TAN = 0xc9b089, GREYP = 0xaeb0ae, REDBR = 0x8e4e3c, BRNBR = 0x7f5a46, GREENP = 0x6a8a5c;
 
 export const BY_ID = {
+  w223482674: { wall: 0xd6ccb0, trim: 0xece6d6, tile: 4, win: 0, roof: 'flat', note: 'Merrill Gardens: cream stucco senior residence. M: Mapillary street photo' },
+  w356699659: { wall: 0xb0805c, trim: 0x8a3a28, lowerWall: 0xc2a07a, lowerH: 3.9, tile: 0, win: 0, ground: 1, roof: 'flat', note: 'Augusta: tan-orange brick, terracotta columns at base. M: Mapillary street photo' },
   w449301234: { wall: 0x8a8e94, trim: 0x2e3236, frame: 0x2a2d30, tile: 7, win: 0, roof: 'flat', note: 'Twelve at U District (West): grey panel tower. M: Mapillary street photo' },
   w449301235: { wall: 0xd6cdb8, trim: 0x5a5e62, lowerWall: 0x3a3c3e, lowerH: 4.2, tile: 4, win: 0, roof: 'flat', note: 'Twelve at U District (East): cream with curved corner, dark base. M: Mapillary street photo' },
   w449301236: { wall: 0x4e5a68, trim: 0x8a8e94, frame: 0x2a2d30, tile: 5, win: 3, roof: 'flat', note: 'Residence Inn: dark blue-grey glass grid. M: Mapillary street photo' },
