@@ -62,7 +62,7 @@ export function options(a, game) {
 
 export function answer(id, a, game) {
   const p = a.p, first = p.name.split(' ')[0], g = a.goal, N = p.needs, T = p.traits;
-  const seed = p.id * 3 + game.hour * 10;
+  const seed = p.id * 7 + Math.floor(game.hour * 3); // p.id*3 made every 3-option pick identical across NPCs
   let text = '', effect = null;
   switch (id) {
     case 'doing': {
