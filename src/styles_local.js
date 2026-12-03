@@ -14,6 +14,11 @@
 const CREAM = 0xdcd2ba, WHITE = 0xe3dfd4, OCHRE = 0xd0a95e, TAN = 0xc9b089, GREYP = 0xaeb0ae, REDBR = 0x8e4e3c, BRNBR = 0x7f5a46, GREENP = 0x6a8a5c;
 
 export const BY_ID = {
+  w321087127: { wall: 0x9a5240, trim: 0xd8ccb8, tile: 0, win: 0, roof: 'flat', note: 'Gossett Place: red-brown brick with balconies. M: Mapillary street photo' },
+  w99776139: { wall: 0x6a8098, trim: 0x2e3236, frame: 0x2a2d30, tile: 7, win: 0, roof: 'flat', note: 'Arbora Court: blue-grey panel modern block, wood base. M: Mapillary street photo' },
+  w216872738: { wall: 0x8a80a0, trim: 0xe8c030, frame: 0xf0ece4, tile: 7, win: 0, roof: 'flat', note: 'Lightbox: lavender-grey panels with yellow bays. M: Mapillary street photo' },
+  w222834376: { wall: 0xe8e8e2, trim: 0x2a6a50, tile: 2, win: 1, roof: 'flat', note: 'The Kennedy Building: white with green bands. M: Mapillary street photo' },
+  w1550710121: { wall: 0xeceae4, trim: 0x9a6a48, frame: 0x2a2d30, tile: 3, win: 0, roof: 'flat', note: 'white panel block, wood-tone accents. M: Mapillary street photo' },
   w701970651: { wall: 0x8aa6c0, trim: 0xd8dde2, frame: 0x6a7a88, tile: 5, win: 3, roof: 'flat', note: 'The M (Marriott): curved blue curtain-wall tower. M: Mapillary street photo' },
   w216872737: { wall: 0xd2c6aa, trim: 0xe8e2d2, tile: 2, win: 1, roof: 'flat', note: 'The University Plaza: cream concrete tower, balcony bands. M: Mapillary street photo' },
   w223484894: { wall: 0xd8d8d4, trim: 0x2e3236, frame: 0x2a2d30, tile: 4, win: 0, roof: 'flat', note: 'white/grey modern apartments with dark panel bays. M: Mapillary street photo' },
