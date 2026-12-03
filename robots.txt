@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /tools/
+
+Sitemap: https://phytonking.github.io/dawg-daze/sitemap.xml
