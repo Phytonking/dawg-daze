@@ -142,3 +142,10 @@ button { font: inherit; color: #fff; cursor: pointer; }
   #place { max-width: calc(100vw - 170px); }
   #waypoint { margin-top: 120px; }
 }
+/* phone landscape: little vertical room, so the place banner sits high and the action prompt drops to the bottom
+   edge between the joystick and the button cluster, clear of the player */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #banner { top: 14%; }
+  #banner .b-name { font-size: clamp(22px, 6vh, 34px); }
+  #prompt { bottom: calc(14px + var(--safe-b)); font-size: 14px; }
+}
