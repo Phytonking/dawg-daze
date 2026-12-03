@@ -5,7 +5,8 @@
 set -e
 # hard timeouts: a hung gh/git call must not stall the loop (pr create once hung 22 min)
 export GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1
-T="/usr/bin/timeout"
+T="/usr/bin/timeout -k 5"
+export GIT_TERMINAL_PROMPT=0
 gh() { $T 90 /opt/homebrew/bin/gh "$@"; }
 TITLE="$1"; BODY="$2"; [ -n "$TITLE" ] || { echo "usage: tools/ship.sh title body"; exit 2; }
 BR="loop/$(date +%Y%m%d-%H%M%S)"
@@ -17,7 +18,7 @@ git commit -q -m "$TITLE
 $BODY
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
-$T 120 git push -q -u origin "$BR" 2>&1 | grep -v _ghr_ || true
+$T 180 git push -q -u origin "$BR" >/dev/null 2>&1 || { echo "push failed/timed out"; git checkout -q main; exit 1; }
 URL=$(gh pr create --base main --head "$BR" --title "$TITLE" --body "$BODY
 
 Verification: \`node tools/check.mjs\` (headless play test) runs before merge.
