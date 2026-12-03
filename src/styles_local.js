@@ -14,6 +14,12 @@
 const CREAM = 0xdcd2ba, WHITE = 0xe3dfd4, OCHRE = 0xd0a95e, TAN = 0xc9b089, GREYP = 0xaeb0ae, REDBR = 0x8e4e3c, BRNBR = 0x7f5a46, GREENP = 0x6a8a5c;
 
 export const BY_ID = {
+  w701970651: { wall: 0x8aa6c0, trim: 0xd8dde2, frame: 0x6a7a88, tile: 5, win: 3, roof: 'flat', note: 'The M (Marriott): curved blue curtain-wall tower. M: Mapillary street photo' },
+  w216872737: { wall: 0xd2c6aa, trim: 0xe8e2d2, tile: 2, win: 1, roof: 'flat', note: 'The University Plaza: cream concrete tower, balcony bands. M: Mapillary street photo' },
+  w223484894: { wall: 0xd8d8d4, trim: 0x2e3236, frame: 0x2a2d30, tile: 4, win: 0, roof: 'flat', note: 'white/grey modern apartments with dark panel bays. M: Mapillary street photo' },
+  w223479998: { wall: 0xb07a52, trim: 0xd8ccb4, tile: 0, win: 0, roof: 'flat', note: 'tan-orange brick mid-century tower. M: Mapillary street photo' },
+  w223357549: { wall: 0x4a4c50, trim: 0xeceae4, frame: 0xeceae4, tile: 7, win: 0, roof: 'flat', note: 'College Place Apartments: charcoal panel facade, white window frames. M: Mapillary street photo' },
+  w223485133: { wall: 0x5a6878, trim: 0x2e3236, frame: 0x2a2d30, tile: 7, win: 0, ground: 1, roof: 'flat', note: 'The Stax: slate-blue panels, glass corner. M: Mapillary street photo' },
   w370063486: { wall: 0xb8b6b0, trim: 0x8a8884, tile: 2, win: 5, roof: 'flat', note: 'UW Link station service/vent/elevator structure: bare concrete (OSM building=service)' },
   w393899771: { wall: 0xcccccc, trim: 0x8a8884, tile: 2, win: 5, roof: 'flat', note: 'UW Link station service/vent/elevator structure: bare concrete (OSM building=service)' },
   w570797458: { wall: 0xb8b6b0, trim: 0x8a8884, tile: 2, win: 5, roof: 'flat', note: 'UW Link station service/vent/elevator structure: bare concrete (OSM building=service)' },
