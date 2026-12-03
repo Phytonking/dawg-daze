@@ -23,6 +23,7 @@ import { buildParking } from './parking.js';
 import { buildFarCity } from './farcity.js';
 import { buildTraffic } from './traffic.js';
 import { buildPiers } from './piers.js';
+import { buildGables } from './gables.js';
 import { solidifyLandmarks } from './landsolid.js';
 
 const params = new URLSearchParams(location.search);
@@ -100,6 +101,7 @@ async function boot() {
   setLoad(0.72, 'Laying bricks in Red Square…'); await frame();
 
   const bld = buildBuildings(scene, world);
+  buildGables(scene, world);
   const spatial = new Spatial(world, bld.colliders);
   buildBridges(scene, world);
   buildPiers(scene, world);
