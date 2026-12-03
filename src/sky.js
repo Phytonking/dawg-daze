@@ -95,6 +95,10 @@ export function createSky(scene) {
         vec4 cl = texture2D(uClouds, vec2(az * 2.0 + uTime * 0.0015, 1.0 - el));
         float ca = cl.a * uCloudAmt * smoothstep(0.0, 0.08, h) * (1.0 - smoothstep(0.5, 1.0, el));
         vec3 cloudCol = mix(mix(uSkyMid, vec3(1.0), 0.65), uSunColor, 0.25 * pow(c, 3.0)) * mix(1.0, 0.45, uNight);
+        // golden hour: low sun lights the cloud bottoms pink/orange (strongest toward the sun, lavender-grey away)
+        float gh = smoothstep(0.28, 0.03, uSunDir.y) * (1.0 - smoothstep(-0.02, -0.14, uSunDir.y)) * (1.0 - uOvercast);
+        vec3 glow = mix(vec3(0.78, 0.58, 0.72), mix(vec3(1.0, 0.52, 0.42), vec3(1.0, 0.76, 0.42), c), smoothstep(0.0, 0.7, c));
+        cloudCol = mix(cloudCol, glow * (0.55 + 0.6 * c), gh * (0.45 + 0.5 * c));
         sky = mix(sky, cloudCol, clamp(ca + uOvercast * 0.0, 0.0, 1.0));
         // stars
         if (uNight > 0.05 && h > 0.05) {
