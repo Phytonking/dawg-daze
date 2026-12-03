@@ -14,6 +14,11 @@
 const CREAM = 0xdcd2ba, WHITE = 0xe3dfd4, OCHRE = 0xd0a95e, TAN = 0xc9b089, GREYP = 0xaeb0ae, REDBR = 0x8e4e3c, BRNBR = 0x7f5a46, GREENP = 0x6a8a5c;
 
 export const BY_ID = {
+  w370063486: { wall: 0xb8b6b0, trim: 0x8a8884, tile: 2, win: 5, roof: 'flat', note: 'UW Link station service/vent/elevator structure: bare concrete (OSM building=service)' },
+  w393899771: { wall: 0xcccccc, trim: 0x8a8884, tile: 2, win: 5, roof: 'flat', note: 'UW Link station service/vent/elevator structure: bare concrete (OSM building=service)' },
+  w570797458: { wall: 0xb8b6b0, trim: 0x8a8884, tile: 2, win: 5, roof: 'flat', note: 'UW Link station service/vent/elevator structure: bare concrete (OSM building=service)' },
+  w712181252: { wall: 0xb8b6b0, trim: 0x8a8884, tile: 2, win: 5, roof: 'flat', note: 'UW Link station service/vent/elevator structure: bare concrete (OSM building=service)' },
+  w325150399: { wall: 0xd8d8d4, trim: 0x5a6a78, frame: 0x3a4048, tile: 5, win: 3, roof: 'flat', note: 'University of Washington Link station: white concrete + glass canopy' },
   w222834345: { wall: 0xb08a66, trim: 0x8a8680, lowerWall: 0x8e8c88, lowerH: 3.6, tile: 0, win: 2, note: 'Industrious (Roosevelt): buff-tan brick over grey concrete base. M: Mapillary' },
   w610060508: { wall: 0x9a5a46, trim: 0xd6ccb8, surround: 0xd6ccb8, tile: 0, win: 1, note: 'Foster Business Library: red-brown brick, arched entries. M: Mapillary' },
   w222831274: { wall: 0x9e5c44, trim: 0x3a3d42, frame: 0x2a2d30, tile: 0, win: 0, note: 'Dempsey Hall: red-brown brick, dark-framed glass. M: Mapillary campus photo' },
