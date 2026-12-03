@@ -14,6 +14,7 @@
 const CREAM = 0xdcd2ba, WHITE = 0xe3dfd4, OCHRE = 0xd0a95e, TAN = 0xc9b089, GREYP = 0xaeb0ae, REDBR = 0x8e4e3c, BRNBR = 0x7f5a46, GREENP = 0x6a8a5c;
 
 export const BY_ID = {
+  w222831274: { wall: 0x9e5c44, trim: 0x3a3d42, frame: 0x2a2d30, tile: 0, win: 0, note: 'Dempsey Hall: red-brown brick, dark-framed glass. M: Mapillary campus photo' },
   r12579655: { wall: 0xdcd8ce, trim: 0x8a9aa8, tile: 2, win: 1, note: 'Magnuson Health Sciences: pale precast + blue-grey glass bands. M: Mapillary' },
   w465316083: { wall: 0x9a9ea2, trim: 0x3a3e44, lowerWall: 0x4a3e3a, lowerH: 4.5, tile: 3, win: 0, ground: 1, note: '50th & Roosevelt: grey panels over dark brick base. M: Mapillary' },
   w39904824: { wall: 0xd8d2c4, trim: 0x8a8478, frame: 0x2a2c2e, tile: 1, win: 0, ground: 1, note: 'UVillage: pale stone-tile cladding, deep white soffit, glass shopfronts. M: Mapillary 2023+' },
