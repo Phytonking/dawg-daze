@@ -124,6 +124,25 @@ export function buildTerrain(scene, world, quality) {
           world.props.push('lamp', Math.round(x * 10), Math.round(z * 10));
         }
       }
+      // Campus path lamps: OSM maps almost none on campus (the Quad has zero), but the real walks are lit. One lamp every
+      // ~26 m along walks/malls inside the campus boundary, offset to the path edge, skipping spots near an existing lamp.
+      const inCampus = (x, z) => world.campus.some((r) => pip(x, z, r));
+      const sp = new Map(), C = 16, key = (x, z) => Math.floor(x / C) + ',' + Math.floor(z / C);
+      const near = (x, z, d) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const h of sp.get((Math.floor(x / C) + i) + ',' + (Math.floor(z / C) + j)) || []) if (Math.hypot(h[0] - x, h[1] - z) < d) return true; return false; };
+      const add = (x, z) => { const k = key(x, z); if (!sp.has(k)) sp.set(k, []); sp.get(k).push([x, z]); };
+      for (let i = 0; i < world.props.length; i += 3) if (world.props[i] === 'lamp') add(world.props[i + 1] / 10, world.props[i + 2] / 10);
+      for (const r of world.roads) {
+        if (r.k !== 'walk' && r.k !== 'mall') continue;
+        let acc = 13;
+        for (let i = 0; i + 3 < r.p.length; i += 2) {
+          const ax = r.p[i] / 10, az = r.p[i + 1] / 10, bx = r.p[i + 2] / 10, bz = r.p[i + 3] / 10, L = Math.hypot(bx - ax, bz - az); if (L < 0.1) continue;
+          const nx = -(bz - az) / L, nz = (bx - ax) / L;
+          for (let t = 0; t < L; t += 1) { acc += 1; if (acc < 26) continue;
+            const x = ax + (bx - ax) * t / L + nx * (r.w / 2 + 0.6), z = az + (bz - az) * t / L + nz * (r.w / 2 + 0.6);
+            if (!inCampus(x, z) || near(x, z, 16)) continue;
+            acc = 0; add(x, z); world.props.push('lamp', Math.round(x * 10), Math.round(z * 10)); }
+        }
+      }
     }
     for (let i = 0; i < world.props.length; i += 3) if (world.props[i] === 'lamp') pool(world.props[i + 1] / 10, world.props[i + 2] / 10, 9, 0.55);
     for (const p of world.pois) if (p.k === 'food' || p.k === 'shop' || p.k === 'grocery') pool(p.x / 10, p.z / 10, 11, 0.22);
