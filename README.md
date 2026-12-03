@@ -1,5 +1,12 @@
 # DAWG DAZE
 
+**▶ Play in your browser: https://phytonking.github.io/dawg-daze/**
+
+![DAWG DAZE title screen over Red Square](og.jpg)
+
+A free, unofficial PS2-style 3D University of Washington (Seattle) campus you can walk around: Red Square, Suzzallo, the Quad cherry blossoms, Drumheller Fountain, Husky Stadium, the Montlake Cut, UVillage and the Ave. Works on desktop and phones.
+
+
 A walkable, 1:1, PS2/PS3-styled open world of the University of Washington (Seattle) campus and the U District —
 Red Square, Suzzallo, the Quad, Drumheller Fountain and Rainier Vista, Husky Stadium, Hec Ed, the ballpark, the E1
 lot, UW Medical Center, the Montlake Cut, The Ave, Greek Row and University Village. Walk around, get info on any

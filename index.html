@@ -4,7 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1b1033">
-<title>DAWG DAZE</title>
+<title>DAWG DAZE — Explore the University of Washington campus in 3D (free browser game)</title>
+<meta name="description" content="Free browser game: walk a PS2-style 3D University of Washington Seattle campus. Explore Red Square, the Quad cherry blossoms, Suzzallo, Drumheller Fountain, Husky Stadium and the Ave, talk to students, collect passport stamps and find Dubs. Works on phones.">
+<meta name="keywords" content="University of Washington, UW, UW Seattle, campus map 3D, virtual campus tour, Red Square, Suzzallo Library, the Quad, cherry blossoms, Husky Stadium, University Way, the Ave, U District, Huskies, Dubs, browser game, PS2 style">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://phytonking.github.io/dawg-daze/">
+<meta name="author" content="Phytonking">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DAWG DAZE">
+<meta property="og:title" content="DAWG DAZE — walk the University of Washington campus in 3D">
+<meta property="og:description" content="Free browser game: walk a PS2-style 3D University of Washington Seattle campus. Explore Red Square, the Quad cherry blossoms, Suzzallo, Drumheller Fountain, Husky Stadium and the Ave, talk to students, collect passport stamps and find Dubs. Works on phones.">
+<meta property="og:url" content="https://phytonking.github.io/dawg-daze/">
+<meta property="og:image" content="https://phytonking.github.io/dawg-daze/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="DAWG DAZE title screen over a 3D Red Square, Suzzallo Library and Kane Hall">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DAWG DAZE — walk the University of Washington campus in 3D">
+<meta name="twitter:description" content="Free browser game: walk a PS2-style 3D University of Washington Seattle campus. Explore Red Square, the Quad cherry blossoms, Suzzallo, Drumheller Fountain, Husky Stadium and the Ave, talk to students, collect passport stamps and find Dubs. Works on phones.">
+<meta name="twitter:image" content="https://phytonking.github.io/dawg-daze/og.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234b2e83'/%3E%3Ctext x='32' y='46' font-family='Arial Black,Arial' font-weight='900' font-style='italic' font-size='40' text-anchor='middle' fill='%23b7a57a'%3EW%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"VideoGame","name":"DAWG DAZE","url":"https://phytonking.github.io/dawg-daze/","image":"https://phytonking.github.io/dawg-daze/og.jpg",
+"description":"Free browser game: walk a PS2-style 3D University of Washington Seattle campus. Explore Red Square, the Quad cherry blossoms, Suzzallo, Drumheller Fountain, Husky Stadium and the Ave, talk to students, collect passport stamps and find Dubs. Works on phones.","genre":["Exploration","Simulation","Open world"],"gamePlatform":["Web browser","Mobile web"],"playMode":"SinglePlayer",
+"applicationCategory":"Game","operatingSystem":"Any (WebGL browser)","isAccessibleForFree":true,"inLanguage":"en",
+"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},
+"author":{"@type":"Person","name":"Phytonking","url":"https://github.com/Phytonking"},
+"contentLocation":{"@type":"Place","name":"University of Washington, Seattle","geo":{"@type":"GeoCoordinates","latitude":47.6553,"longitude":-122.3035}},
+"keywords":"University of Washington, UW campus, Red Square, the Quad, Husky Stadium, the Ave, U District, virtual tour"}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,700;1,700&display=swap">
 <link rel="stylesheet" href="src/ui.css">
@@ -31,6 +60,11 @@
 </script>
 </head>
 <body>
+<noscript><div style="padding:24px;max-width:720px;margin:auto;line-height:1.5">
+<h1>DAWG DAZE — the University of Washington campus in 3D</h1>
+<p>DAWG DAZE is a free, unofficial fan game: a walkable, PS2-style recreation of the University of Washington Seattle campus and the U District, built from OpenStreetMap data. Explore Red Square, Suzzallo Library, the Quad and its cherry trees, Drumheller Fountain and Rainier Vista, Husky Stadium, the Montlake Cut, University Village and the shops of University Way (the Ave). Talk to students, collect passport stamps at 27 landmarks and look for Dubs, the Husky mascot.</p>
+<p>It needs JavaScript and WebGL. Enable JavaScript to play. Not affiliated with the University of Washington. Map data &copy; OpenStreetMap contributors.</p>
+</div></noscript>
 <canvas id="canvas"></canvas>
 
 <div id="curtain">
