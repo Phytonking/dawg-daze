@@ -176,7 +176,13 @@ export function buildTerrain(scene, world, quality) {
   const isWater = (x, z) => { const i = Math.floor((x - OUT[0]) * wsx), j = Math.floor((z - OUT[1]) * wsz); if (i < 0 || j < 0 || i >= WM || j >= WM) return false; return wdata[(j * WM + i) * 4] > 128; };
   // Small fountains/pools are water polygons too, but they are not lake level; only carve big water.
   const lakeLevelNear = (h) => h < WATER + 14; // DEM banks of the Cut rise ~10 m inside the OSM water outline
-  const terrH = (x, z) => { const h = ground(x, z); return isWater(x, z) && lakeLevelNear(h) ? Math.min(h, WATER - 2.5) : h; };
+  // raised pools (Drumheller etc.): sink the terrain inside the basin below its rim so the landmark water surface shows
+  const pools = world.areas.filter((a) => a.k === 'water').map((a) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, rim = 1e9; for (let i = 0; i < a.r.length; i += 2) { const x = a.r[i] / 10, z = a.r[i + 1] / 10; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); rim = Math.min(rim, ground(x, z)); } return { r: a.r, bb: [x0, z0, x1, z1], rim }; })
+    .filter((p) => !lakeLevelNear(p.rim) && (p.bb[2] - p.bb[0]) < 120);
+  const pipR = (x, z, r) => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const xi = r[i] / 10, zi = r[i + 1] / 10, xj = r[j] / 10, zj = r[j + 1] / 10; if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) c = !c; } return c; };
+  const terrH = (x, z) => { const h = ground(x, z); if (isWater(x, z) && lakeLevelNear(h)) return Math.min(h, WATER - 2.5);
+    for (const p of pools) if (x >= p.bb[0] && x <= p.bb[2] && z >= p.bb[1] && z <= p.bb[3] && pipR(x, z, p.r)) return Math.min(h, p.rim - 0.4);
+    return h; };
   world.isWater = (x, z) => isWater(x, z) && lakeLevelNear(ground(x, z));
 
   // ---------------- materials ----------------

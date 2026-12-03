@@ -55,6 +55,8 @@ export default {
           c *= 1.0 - 0.55 * uNight;
           float d = length(vW.xz - vec2(${cx.toFixed(2)}, ${cz.toFixed(2)}));
           c += vec3(0.9, 0.95, 1.0) * 0.25 * smoothstep(0.35, 0.9, rip) * smoothstep(9.0, 4.0, abs(d - 6.5));
+          // night: underwater floods glow cool teal-white, brightest around the jet ring
+          c = mix(c, vec3(0.22, 0.6, 0.66) * (0.8 + 0.2 * rip) + vec3(0.3) * smoothstep(9.0, 2.0, d), uNight * 0.75);
           gl_FragColor = vec4(applyFog(c, vW), 1.0);
         }`,
     });
@@ -114,7 +116,7 @@ export default {
           float a = texture2D(uSpray, vec2(vUv.x, vUv.y * 2.0 - uTime * 1.6 + vPh)).a;
           float core = 1.0 - abs(vUv.x - 0.5) * 2.0;
           a = (a * 0.8 + core * 0.35) * smoothstep(0.0, 0.25, core) * (1.0 - smoothstep(0.7, 1.0, vUv.y)) ;
-          vec3 c = vec3(0.92, 0.96, 1.0) * (uSunTint * 0.9 + 0.15) * (1.0 - 0.6 * uNight);
+          vec3 c = vec3(0.92, 0.96, 1.0) * (uSunTint * 0.9 + 0.15) * (1.0 - 0.6 * uNight) + uNight * vec3(0.55, 0.85, 0.9) * (1.0 - vUv.y * 0.7); // lit from below at night
           gl_FragColor = vec4(applyFog(c, vW), a * 0.85);
         }`,
     });
