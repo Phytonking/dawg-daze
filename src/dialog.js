@@ -114,7 +114,10 @@ export function answer(id, a, game) {
     }
     case 'dubs': {
       const d = game.dubsInfo();
-      text = d.dist < 15 ? `He's right there! Look at that fluff.` : `I saw Dubs ${d.dir}, maybe ${Math.round(d.dist / 10) * 10} metres away. ${T.social > 0.6 ? 'Best boy on campus.' : ''}`;
+      text = d.dist < 15 ? pick([`He's right there! Look at that fluff.`, `Behind you! Go say hi!`], seed)
+        : d.dist < 60 ? pick([`Yeah, he's just ${d.dir}, like ${Math.round(d.dist / 5) * 5} metres.`, `He was ${d.dir} a second ago. Can't miss him.`], seed)
+        : pick([`Last I saw he was ${d.dir}, maybe ${Math.round(d.dist / 50) * 50} metres away.`, `I think someone was walking him ${d.dir}? A few minutes that way.`], seed);
+      if (T.social > 0.6) text += pick([' Best boy on campus.', ' Such a good dog.', ' Go Dawgs.'], seed + 1);
       effect = { waypoint: { x: d.x, z: d.z, name: 'Dubs' } };
       break;
     }
