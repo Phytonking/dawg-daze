@@ -1,7 +1,7 @@
 // Piers and docks from OSM man_made=pier: the floating walkways along the Portage Bay houseboats, marinas and the
 // Waterfront Activities Center. Weathered-plank decks just above the lake, walkable. One draw call.
 import * as THREE from 'three';
-import { makeLit } from './shared.js';
+import { makeLit, U } from './shared.js';
 import { ground } from './data.js';
 
 export function buildPiers(scene, world) {
@@ -34,5 +34,16 @@ export function buildPiers(scene, world) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.computeBoundingSphere();
   const m = new THREE.Mesh(g, makeLit({ vcol: true })); m.name = 'piers'; scene.add(m);
+  // dock lamps every ~12 m along walkways: warm glow points + a soft shimmer column on the water beneath (night only)
+  const lp = [];
+  for (const pr of list) { if (pr.a) continue; let acc = 6;
+    for (let i = 0; i + 3 < pr.p.length; i += 2) { const x0 = pr.p[i] / 10, z0 = pr.p[i + 1] / 10, x1 = pr.p[i + 2] / 10, z1 = pr.p[i + 3] / 10, L = Math.hypot(x1 - x0, z1 - z0);
+      for (let t = 0; t < L; t += 0.5) { acc += 0.5; if (acc >= 12) { acc = 0; const x = x0 + (x1 - x0) * t / L, z = z0 + (z1 - z0) * t / L, y = top(x, z); lp.push(x, y + 1.1, z); for (let k = 1; k <= 4; k++) lp.push(x + (k % 2 ? 0.3 : -0.3), W + 0.05, z + k * 0.5 - 1.2); } } } }
+  if (lp.length) {
+    const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); const gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,220,150,1)'); gr.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
+    const pm = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 2.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+    const pts = new THREE.Points(pg, pm); pts.name = 'dockLights'; pts.onBeforeRender = () => { pm.opacity = U.uNight.value * 0.9; }; scene.add(pts);
+  }
   return list.length;
 }
