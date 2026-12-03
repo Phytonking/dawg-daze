@@ -194,4 +194,6 @@ export const BY_ID = {
   w524538798: { frame: 0x2a2c30, wall: 0x413f3e, trim: 0x6a4e3a, tile: 7, win: 0, floor: 3.1, ground: 2, note: 'McCarty Hall (rebuilt): dark panel + dark brick base, big windows. M:2214191592415710 (2025, edge)' },
   // 4536 Brooklyn Ave NE: OSM has a proposed 10-level office; Mapillary 1473667017624637 (2026-03) shows a fenced vacant lot.
   'w1319107949': { hide: true, note: 'not built (vacant lot per Mapillary 1473667017624637, 2026-03)' },
+  w98531547: { frame: 0x2e2a28, wall: 0x5a4c44, trim: 0x3a3634, tile: 7, win: 0, floor: 3.3, ground: 2, note: 'U District mid-rise: dark brown stone panel, glass canopy over storefronts. Mapillary batch 2026-12' },
+  w608482759: { frame: 0x2a2c30, wall: 0xb2603c, trim: 0x3a3c40, tile: 7, win: 0, floor: 3.4, note: 'orange terracotta panel + dark window bands, terraced garden in front. Mapillary batch 2026-12' },
 };
