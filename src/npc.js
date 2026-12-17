@@ -8,6 +8,7 @@ import { ground, proj } from './data.js';
 import { Crowd, humanGeometry } from './character.js';
 import { COURSES } from './activities.js';
 import { Ambient } from './ambient.js';
+import { FarCrowd } from './walkers.js';
 
 const FIRST = ['Aiden', 'Maya', 'Jun', 'Priya', 'Lucas', 'Sofia', 'Kai', 'Emma', 'Noah', 'Ava', 'Ethan', 'Mei', 'Omar', 'Hana', 'Diego', 'Zoe', 'Liam', 'Isla', 'Arjun', 'Chloe', 'Mateo', 'Nora', 'Ben', 'Lily', 'Sam', 'Grace', 'Theo', 'Ruby', 'Leo', 'Jade', 'Max', 'Ivy', 'Eli', 'Anya', 'Finn', 'Yuna', 'Malik', 'Tess', 'Ravi', 'Elena', 'Kenji', 'Amara', 'Jonah', 'Sana', 'Cole', 'Lena', 'Tariq', 'Mina', 'Owen', 'Rosa'];
 const LAST = ['Nguyen', 'Kim', 'Patel', 'Smith', 'Garcia', 'Chen', 'Johnson', 'Lee', 'Brown', 'Wang', 'Martinez', 'Singh', 'Tanaka', 'Davis', 'Lopez', 'Wilson', 'Park', 'Anderson', 'Ali', 'Thomas', 'Moore', 'Hernandez', 'Liu', 'Young', 'Wright', 'Scott', 'Ito', 'Green', 'Baker', 'Adams'];
@@ -108,6 +109,33 @@ export class NPCs {
     this.amb = new Ambient(scene, world, this.spatial, nav, D);
     this.groups = []; this.sceneT = 0; // chat circles and frisbee pairs
     this.rate = 1 / 60; // game hours per real second (smoothed): 1/60 on the fast clock, 1/360 campus pace, 1/3600 real time, 0 frozen
+    // far crowd: cheap walkers beyond the full NPCs, so campus looks busy from anywhere (src/walkers.js)
+    this.far = opts.far > 0 ? new FarCrowd(scene, this, opts.far) : null;
+    if (this.far) this.far.max = Math.min(opts.far, Math.round(this.max * 5));
+  }
+  /** the player came close to far walker w: carry on as a full NPC (same persona, spot, heading) if the budget allows */
+  adoptWalker(w) {
+    if (!this.game || this.agents.length >= this.cap - 2) return false;
+    let hid = 0; for (const a of this.agents) if (a.until != null && a.hidden) hid++;
+    if (this.agents.length - hid >= this.want + 1) {
+      // full: only if someone walking far off can swap down to a far walker instead
+      if (!this.far) return false;
+      let far = null, fd = this.far.rHand; for (const a of this.agents) { if (a.act || a.following || a.talking || a.state !== 'walk' || a.hidden) continue; const d = Math.hypot(a.x - this.px, a.z - this.pz); if (d > fd) { fd = d; far = a; } }
+      if (!far || !this.far.adopt(far)) return false;
+      this.release(far); far.p.x = far.x; far.p.z = far.z; this.agents.splice(this.agents.indexOf(far), 1);
+    }
+    const p = w.p; p.x = w.x; p.z = w.z; p.far = false;
+    const a = this.spawn(p, this.px, this.pz, false); if (!a) return false;
+    a.x = w.x; a.z = w.z; a.y = w.y; a.yaw = w.yaw; a.phase = w.phase; a.stride = 1; a.speed = w.speed;
+    a.node = w.a; a.path = [w.a, w.b]; a.pi = 1; a.state = 'walk'; a.goal = null; a.timer = 0; a.rethink = 1e9; a.lane = w.side * Math.abs(a.lane);
+    this.agents.push(a);
+    return true;
+  }
+  /** take agent a off the full-NPC list: walkers heading away past the hand-off ring carry on as far walkers */
+  drop(a) {
+    if (this.far && a.state === 'walk' && !a.hidden && !a.act && Math.hypot(a.x - this.px, a.z - this.pz) > this.far.rHand && this.far.adopt(a)) { this.release(a); a.p.x = a.x; a.p.z = a.z; }
+    else this.retire(a);
+    this.agents.splice(this.agents.indexOf(a), 1);
   }
   saveRapport() {
     const s = {}; for (const p of this.pool) if (p.met) s[p.id] = { r: p.rapport, m: p.met };
@@ -179,7 +207,9 @@ export class NPCs {
   aveDist(x, z) { return z < AVE_Z1 ? Math.hypot(x - AVE_X, z - AVE_Z1) : z > AVE_Z0 ? Math.hypot(x - AVE_X, z - AVE_Z0) : Math.abs(x - AVE_X); }
 
   spawn(p, px, pz, nearPlayer) {
-    const node = nearPlayer ? this.nav.randomNear(px, pz, 180, this.r) : this.nav.nearest(p.x, p.z, 200);
+    let node = -1;
+    if (nearPlayer && this.far) { const h = this.game ? this.game.hour : 12; node = this.far.nodeNear(px, pz, 120, h >= 21 || h < 6.5, this.r); } // busy corridors first
+    if (node < 0) node = nearPlayer ? this.nav.randomNear(px, pz, this.far ? 120 : 180, this.r) : this.nav.nearest(p.x, p.z, 200);
     if (node < 0) return null;
     const a = {
       p, x: this.nav.x[node], z: this.nav.z[node], y: 0, yaw: this.r() * 6.28, path: null, pi: 0, node,
@@ -206,7 +236,7 @@ export class NPCs {
     else { a.state = 'dwell'; a.timer = 20 + this.r() * 40; }
   }
   arrive(a, hour, game) {
-    const g = a.goal; if (!g) { a.state = 'idle'; return; }
+    const g = a.goal; if (!g) { a.state = 'idle'; a.timer = 0; a.rethink = undefined; return; }
     const N = a.p.needs;
     // satisfy needs; dwell
     const sat = { eat: ['hunger', -0.8], study: ['study', -0.5], class: ['study', -0.35], work: ['study', -0.4], relax: ['fun', -0.6], social: ['social', -0.6], home: ['energy', 0.9], exercise: ['fun', -0.5], shop: ['fun', -0.4], ducks: ['fun', -0.6], sights: ['fun', -0.6] }[g.goal];
@@ -349,19 +379,20 @@ export class NPCs {
 
   update(dt, hour, gameDt, player, game) {
     const px = player.pos.x, pz = player.pos.z;
+    this.px = px; this.pz = pz; this.game = game;
     if (dt > 0) this.rate += (Math.min(gameDt / dt, 0.1) - this.rate) * Math.min(1, dt * 2);
     // needs drift (game hours)
     for (const a of this.agents) { const N = a.p.needs; for (const k in NEED_RATES) N[k] = Math.max(0, Math.min(1, N[k] + NEED_RATES[k] * gameDt * (k === 'energy' && a.state === 'dwell' && a.goal && a.goal.goal === 'home' ? -3 : 1))); }
     // despawn far, spawn near
     for (let i = this.agents.length - 1; i >= 0; i--) {
       const a = this.agents[i];
-      if (Math.hypot(a.x - px, a.z - pz) > game.npcRadius * 1.5 && !a.following) { this.retire(a); this.agents.splice(i, 1); }
+      if (Math.hypot(a.x - px, a.z - pz) > game.npcRadius * 1.5 && !a.following) this.drop(a);
     }
     // campus empties out at night; the Ave keeps going until bars and teriyaki close
     const hN = hour, ave = this.aveDist(px, pz) < 120;
     let dens = hN >= 7 && hN < 21 ? 1 : hN >= 21 && hN < 22 ? 0.6 : hN >= 22 ? 0.35 : hN < 2 ? 0.2 : hN < 6 ? 0.08 : 0.5;
     if (ave && (hN >= 21 || hN < 2)) dens = Math.max(dens, 0.8); else if (ave && hN < 6) dens = Math.max(dens, 0.3);
-    const want = Math.max(4, Math.round(this.max * dens));
+    const want = this.want = Math.max(4, Math.round(this.max * dens));
     // students sitting in a lecture are indoors: they don't count against the visible crowd (own cap below), so the
     // halls fill up while the paths stay lively and the :20 pour-out has people in it
     let hid = 0; for (const a of this.agents) if (a.until != null && a.hidden) hid++;
@@ -371,7 +402,7 @@ export class NPCs {
     if (this.agents.length - hid > want + 1) {
       // retire the farthest non-following agent
       let far = null, fd = -1; for (const a of this.agents) { if (a.following || a.talking || keep(a)) continue; const d = Math.hypot(a.x - px, a.z - pz) - (a.act ? 80 : 0); if (d > fd) { fd = d; far = a; } } // passers-by go before people in a scene
-      if (far && fd > (far.act ? -20 : 60)) { this.retire(far); this.agents.splice(this.agents.indexOf(far), 1); }
+      if (far && fd > (far.act ? -20 : 60)) this.drop(far);
     }
     // little scenes near the player (lawn sitters, bench, chat circle, frisbee, café line), a share of the crowd budget
     const night = hour >= 20.5 || hour < 6, sceneShare = night ? (ave ? 0.3 : 0.12) : game.rain > 0 ? 0.25 : 0.45;
@@ -380,7 +411,7 @@ export class NPCs {
     if (this.sceneT <= 0 && inScene < want * sceneShare) {
       this.sceneT = 0.3 + this.r() * 0.6;
       // crowd full: hand the slot of the farthest passer-by to the scene
-      if (this.agents.length - hid >= want) { let far = null, fd = 110; for (const a of this.agents) { if (a.act || a.following || a.talking || a.state !== 'walk' || keep(a)) continue; const d = Math.hypot(a.x - px, a.z - pz); if (d > fd) { fd = d; far = a; } } if (far) { this.retire(far); this.agents.splice(this.agents.indexOf(far), 1); } }
+      if (this.agents.length - hid >= want) { let far = null, fd = 110; for (const a of this.agents) { if (a.act || a.following || a.talking || a.state !== 'walk' || keep(a)) continue; const d = Math.hypot(a.x - px, a.z - pz); if (d > fd) { fd = d; far = a; } } if (far) this.drop(far); }
       const free = this.pool.filter((p) => !p.active);
       this.spawnScene(px, pz, hour, game, free, Math.max(3, Math.min(4, Math.ceil(want - (this.agents.length - hid))))); // a few over budget: far walkers retire next frames
     }
@@ -541,6 +572,7 @@ export class NPCs {
     }
     // colours must follow the instance slot
     this.crowd.commit(n);
+    if (this.far) this.far.update(dt, hour, player, game);
   }
   /** steering nudge (radians) for walker a away from someone at offset (rx, rz) ahead of it */
   dodge(a, rx, rz, moving) {
