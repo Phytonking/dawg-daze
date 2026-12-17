@@ -362,11 +362,15 @@ export class NPCs {
     let dens = hN >= 7 && hN < 21 ? 1 : hN >= 21 && hN < 22 ? 0.6 : hN >= 22 ? 0.35 : hN < 2 ? 0.2 : hN < 6 ? 0.08 : 0.5;
     if (ave && (hN >= 21 || hN < 2)) dens = Math.max(dens, 0.8); else if (ave && hN < 6) dens = Math.max(dens, 0.3);
     const want = Math.max(4, Math.round(this.max * dens));
-    // students sitting in a lecture are indoors: they count half, so the halls fill up while the paths stay lively
+    // students sitting in a lecture are indoors: they don't count against the visible crowd (own cap below), so the
+    // halls fill up while the paths stay lively and the :20 pour-out has people in it
     let hid = 0; for (const a of this.agents) if (a.until != null && a.hidden) hid++;
-    if (this.agents.length - hid * 0.5 > want + 1) {
+    const hidCap = Math.round(this.max * 0.5);
+    // class-goers near the player (walking to or sitting in a lecture) are never the ones swapped out for the budget
+    const keep = (a) => a.goal?.goal === 'class' && Math.hypot(a.x - px, a.z - pz) < game.npcRadius;
+    if (this.agents.length - hid > want + 1) {
       // retire the farthest non-following agent
-      let far = null, fd = -1; for (const a of this.agents) { if (a.following || a.talking) continue; const d = Math.hypot(a.x - px, a.z - pz) - (a.act ? 80 : 0); if (d > fd) { fd = d; far = a; } } // passers-by go before people in a scene
+      let far = null, fd = -1; for (const a of this.agents) { if (a.following || a.talking || keep(a)) continue; const d = Math.hypot(a.x - px, a.z - pz) - (a.act ? 80 : 0); if (d > fd) { fd = d; far = a; } } // passers-by go before people in a scene
       if (far && fd > (far.act ? -20 : 60)) { this.retire(far); this.agents.splice(this.agents.indexOf(far), 1); }
     }
     // little scenes near the player (lawn sitters, bench, chat circle, frisbee, café line), a share of the crowd budget
@@ -376,12 +380,25 @@ export class NPCs {
     if (this.sceneT <= 0 && inScene < want * sceneShare) {
       this.sceneT = 0.3 + this.r() * 0.6;
       // crowd full: hand the slot of the farthest passer-by to the scene
-      if (this.agents.length - hid * 0.5 >= want) { let far = null, fd = 110; for (const a of this.agents) { if (a.act || a.following || a.talking || a.state !== 'walk') continue; const d = Math.hypot(a.x - px, a.z - pz); if (d > fd) { fd = d; far = a; } } if (far) { this.retire(far); this.agents.splice(this.agents.indexOf(far), 1); } }
+      if (this.agents.length - hid >= want) { let far = null, fd = 110; for (const a of this.agents) { if (a.act || a.following || a.talking || a.state !== 'walk' || keep(a)) continue; const d = Math.hypot(a.x - px, a.z - pz); if (d > fd) { fd = d; far = a; } } if (far) { this.retire(far); this.agents.splice(this.agents.indexOf(far), 1); } }
       const free = this.pool.filter((p) => !p.active);
-      this.spawnScene(px, pz, hour, game, free, Math.max(3, Math.min(4, Math.ceil(want - (this.agents.length - hid * 0.5))))); // a few over budget: far walkers retire next frames
+      this.spawnScene(px, pz, hour, game, free, Math.max(3, Math.min(4, Math.ceil(want - (this.agents.length - hid))))); // a few over budget: far walkers retire next frames
+    }
+    if (hid < hidCap && hour >= 7 && hour < 21) {
+      let seated = 0;
+      for (const p of this.pool) {
+        if (seated >= 2 || hid >= hidCap) break;
+        if (p.active || p.role !== 'student') continue;
+        const sess = this.inSession(p, hour); if (!sess) continue;
+        const hx = this.nav.x[sess.where.node], hz = this.nav.z[sess.where.node];
+        if (Math.hypot(hx - px, hz - pz) > game.npcRadius) continue;
+        p.x = hx; p.z = hz; const a = this.spawn(p, px, pz, false); if (!a) continue;
+        a.goal = { goal: 'class', dest: sess.where, cls: sess, score: 1.5, why: `${sess.code} in ${sess.where.name} at ${fmtHour(sess.t)}` };
+        a.state = 'dwell'; a.hidden = true; a.until = sess.t + CLASS_LEN; a.timer = 1e9; this.agents.push(a); hid++; seated++;
+      }
     }
     let tries = 0;
-    while (this.agents.length - hid * 0.5 < want && tries++ < 6) {
+    while (this.agents.length - hid < want && tries++ < 6) {
       const free = this.pool.filter((p) => !p.active);
       if (!free.length) break;
       // prefer personas whose last known spot is near; else spawn near the player
@@ -395,7 +412,7 @@ export class NPCs {
         a.goal = { goal: 'class', dest: sess.where, cls: sess, score: 1.5, why: `${sess.code} in ${sess.where.name} at ${fmtHour(sess.t)}` };
         a.state = 'dwell'; a.hidden = true; a.until = sess.t + CLASS_LEN; a.timer = 1e9; this.agents.push(a); continue;
       }
-      if (this.agents.length - hid * 0.5 >= want) break;
+      if (this.agents.length - hid >= want) break;
       const nearSaved = p.x || p.z ? Math.hypot(p.x - px, p.z - pz) < game.npcRadius : false;
       const a = this.spawn(p, px, pz, !nearSaved);
       if (a) { this.agents.push(a); a.timer = this.r() * 2; }
