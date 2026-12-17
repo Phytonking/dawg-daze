@@ -1,4 +1,4 @@
-// Terrain chunks (4 m grid, two LODs, skirts) over the walkable region, a coarse outer ring to the horizon,
+// Terrain chunks (4 / 8 / 16 / 32 m grids, skirts, far chunks merged) over the walkable region, a coarse outer ring to the horizon,
 // a painted land-cover texture (grass, paths, Red Square brick, roads, water), and the lake.
 import * as THREE from 'three';
 import { U, GLSL_COMMON, GLSL_SHADOW, rng } from './shared.js';
@@ -258,11 +258,17 @@ export function buildTerrain(scene, world, quality) {
   });
 
   // ---------------- detailed chunks ----------------
+  // Four levels per 256 m chunk: hi (4 m, the DEM grid) next to the camera, mid (8 m) out to quality.terrainNear,
+  // lo (16 m) beyond, and 32 m past max(800 m, 2 x terrainNear) where the fog has mostly closed in. hi/mid meshes
+  // are built on demand (hi is freed again once the chunk drops to 32 m). The lo / 32 m chunks of each 4x4-chunk
+  // superblock are merged into one mesh, rebuilt only when the set of chunks (or their levels) changes, so the far
+  // field costs a handful of draw calls instead of one per chunk. Levels meet with skirts (deeper on coarser levels).
   const group = new THREE.Group(); group.name = 'terrain';
-  const CH = 256, STEP = 4;
+  const CH = 256, STEP = 4, SB = 4;
   const chunks = [];
+  const onRim = (x, z) => x <= DET[0] || x >= DET[2] || z <= DET[1] || z >= DET[3];
   function chunkGeo(x0, z0, step) {
-    const n = CH / step;
+    const n = CH / step, skirt = step >= 32 ? 10 : step >= 16 ? 6 : 3; // outer rim of the detail area keeps 3 m (the outer ring sits just below it)
     const pos = new Float32Array((n + 1) * (n + 1) * 3 + (n + 1) * 4 * 3);
     let o = 0;
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = x0 + i * step, z = z0 + j * step; pos[o++] = x; pos[o++] = terrH(x, z); pos[o++] = z; }
@@ -275,7 +281,7 @@ export function buildTerrain(scene, world, quality) {
     for (let j = 0; j <= n; j++) edges.push(j * (n + 1) + n); // east
     for (let i = n; i >= 0; i--) edges.push(n * (n + 1) + i); // south
     for (let j = n; j >= 0; j--) edges.push(j * (n + 1)); // west
-    edges.forEach((v, k) => { pos[o++] = pos[v * 3]; pos[o++] = pos[v * 3 + 1] - 3; pos[o++] = pos[v * 3 + 2]; });
+    edges.forEach((v, k) => { const x = pos[v * 3], z = pos[v * 3 + 2]; pos[o++] = x; pos[o++] = pos[v * 3 + 1] - (onRim(x, z) ? 3 : skirt); pos[o++] = z; });
     for (let k = 0; k < edges.length - 1; k++) { const a = edges[k], b = edges[k + 1], c = base + k, d = base + k + 1; if ((k + 1) % (n + 1) === 0) continue; idx.push(a, b, c, b, d, c); }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -284,14 +290,32 @@ export function buildTerrain(scene, world, quality) {
     geo.computeBoundingSphere(); geo.computeBoundingBox();
     return geo;
   }
+  const chunkMesh = (geo) => { const m = new THREE.Mesh(geo, terrMat); m.userData.noCast = true; m.matrixAutoUpdate = false; m.visible = false; group.add(m); return m; };
+  const sbs = new Map();
   for (let z0 = DET[1]; z0 < DET[3]; z0 += CH) for (let x0 = DET[0]; x0 < DET[2]; x0 += CH) {
-    const hi = new THREE.Mesh(chunkGeo(x0, z0, STEP), terrMat);
-    const lo = new THREE.Mesh(chunkGeo(x0, z0, STEP * 4), terrMat); hi.userData.noCast = lo.userData.noCast = true;
-    hi.matrixAutoUpdate = lo.matrixAutoUpdate = false;
-    group.add(hi, lo);
-    chunks.push({ hi, lo, cx: x0 + CH / 2, cz: z0 + CH / 2 });
+    const arrs = (step) => { const g = chunkGeo(x0, z0, step); g.dispose(); return { pos: g.attributes.position.array, nrm: g.attributes.normal.array, idx: g.index.array }; };
+    const c = { x0, z0, cx: x0 + CH / 2, cz: z0 + CH / 2, hi: null, mid: null, level: -1, far: [arrs(STEP * 4), arrs(STEP * 8)] };
+    const k = Math.floor((x0 - DET[0]) / CH / SB) + ',' + Math.floor((z0 - DET[1]) / CH / SB);
+    if (!sbs.has(k)) sbs.set(k, { list: [], mesh: null, sig: '' });
+    c.sb = sbs.get(k); c.sb.list.push(c);
+    c.i = chunks.length; chunks.push(c);
   }
-
+  // one merged mesh of the lo chunks of a superblock (all of them, or the ones not currently drawn finer)
+  function rebuildSB(S) {
+    const lo = S.list.filter((c) => c.level >= 2), sig = lo.map((c) => c.i + ':' + c.level).join(',');
+    if (sig === S.sig) return; S.sig = sig;
+    if (S.mesh) { group.remove(S.mesh); S.mesh.geometry.dispose(); S.mesh = null; }
+    if (!lo.length) return;
+    const A = lo.map((c) => c.far[c.level - 2]);
+    let nv = 0, ni = 0; for (const a of A) { nv += a.pos.length / 3; ni += a.idx.length; }
+    const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    let v = 0, i = 0;
+    for (const a of A) { pos.set(a.pos, v * 3); nrm.set(a.nrm, v * 3); for (let k = 0; k < a.idx.length; k++) idx[i++] = a.idx[k] + v; v += a.pos.length / 3; }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeBoundingSphere(); geo.computeBoundingBox();
+    S.mesh = chunkMesh(geo); S.mesh.visible = true; S.mesh.name = 'terrainFar';
+  }
   // ---------------- outer ring ----------------
   {
     const OS = 40; const nx = Math.floor((OUT[2] - OUT[0]) / OS), nz = Math.floor((OUT[3] - OUT[1]) / OS);
@@ -306,13 +330,29 @@ export function buildTerrain(scene, world, quality) {
       const urban = rr() < 0.55;
       col.push((urban ? 0.52 : 0.38) * v, (urban ? 0.55 : 0.55) * v, (urban ? 0.5 : 0.28) * v);
     }
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+    // quads well inside the detail area are buried 6 m under the chunks: skip them (keep a 2-cell band under the rim)
+    const buried = (x, z) => x >= DET[0] + 2 * OS && x + OS <= DET[2] - 2 * OS && z >= DET[1] + 2 * OS && z + OS <= DET[3] - 2 * OS;
+    // split into a 3x3 grid of tiles cut at the detail-area edges so the ones behind the camera get frustum-culled
+    const tiles = Array.from({ length: 9 }, () => ({ idx: [], box: new THREE.Box3() })), v3 = new THREE.Vector3();
+    const band = (v, lo, hi) => (v < lo ? 0 : v >= hi ? 2 : 1);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = OUT[0] + i * OS, z = OUT[1] + j * OS; if (buried(x, z)) continue;
+      const T = tiles[band(x + OS / 2, DET[0], DET[2]) + 3 * band(z + OS / 2, DET[1], DET[3])];
+      const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; T.idx.push(a, c, b, b, c, d);
+      for (const q of [a, d]) T.box.expandByPoint(v3.fromArray(pos, q * 3));
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.setIndex(idx); geo.computeVertexNormals();
-    const outer = new THREE.Mesh(geo, outerMat); outer.name = 'outer'; outer.userData.noCast = true; outer.matrixAutoUpdate = false;
-    group.add(outer);
+    geo.setIndex(tiles.flatMap((T) => T.idx)); geo.computeVertexNormals();
+    for (const T of tiles) {
+      if (!T.idx.length) continue;
+      const tg = new THREE.BufferGeometry(); // shares the vertex buffers, own index and bounds
+      for (const k of ['position', 'color', 'normal']) tg.setAttribute(k, geo.attributes[k]);
+      tg.setIndex(T.idx); T.box.min.y -= 50; T.box.max.y += 50; tg.boundingBox = T.box; tg.boundingSphere = T.box.getBoundingSphere(new THREE.Sphere());
+      const outer = new THREE.Mesh(tg, outerMat); outer.name = 'outer'; outer.userData.noCast = true; outer.matrixAutoUpdate = false;
+      group.add(outer);
+    }
     // Beyond the DEM: a flat far plane so the horizon is never empty.
     const far = new THREE.Mesh(new THREE.PlaneGeometry(30000, 30000).rotateX(-Math.PI / 2), outerMat);
     far.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Array(4 * 3).fill(0.42), 3));
@@ -356,15 +396,42 @@ export function buildTerrain(scene, world, quality) {
   }
   scene.add(group);
 
-  let lastPick = new THREE.Vector3(1e9, 0, 0);
+  // level per chunk: hi when the camera is within hiNear of the chunk (nearest point), mid while the chunk centre is
+  // within terrainNear, lo beyond. Re-picked every 25 m of camera travel (or when the preset changes). Building a 4 m /
+  // 8 m mesh is the slow part (several ms on a phone), so after the first frame at most one is built per frame, nearest
+  // first; a chunk keeps its current level until its new mesh exists.
+  let lastPick = new THREE.Vector3(1e9, 0, 0), lastNear = 0, pending = false, first = true;
+  function setLevel(c, lv) {
+    if (lv >= 2 || c.level >= 2) c.sb.dirty = true; // its superblock gains / loses / changes a merged chunk
+    c.level = lv;
+    if (lv === 0 && !c.hi) c.hi = chunkMesh(chunkGeo(c.x0, c.z0, STEP));
+    if (lv === 1 && !c.mid) c.mid = chunkMesh(chunkGeo(c.x0, c.z0, STEP * 2));
+    if (lv === 3 && c.hi) { group.remove(c.hi); c.hi.geometry.dispose(); c.hi = null; } // 4 m grids are freed once the chunk is far away
+    if (c.hi) c.hi.visible = lv === 0;
+    if (c.mid) c.mid.visible = lv === 1;
+  }
   function update(cam) {
-    if (cam.position.distanceToSquared(lastPick) < 25 * 25) return;
-    lastPick.copy(cam.position);
-    for (const c of chunks) {
-      const d = Math.hypot(c.cx - cam.position.x, c.cz - cam.position.z);
-      const near = d < quality.terrainNear;
-      c.hi.visible = near; c.lo.visible = !near;
+    const p = cam.position;
+    if (p.distanceToSquared(lastPick) >= 25 * 25 || lastNear !== quality.terrainNear) {
+      lastPick.copy(p); lastNear = quality.terrainNear; pending = true;
+      const hiNear = quality.terrainHi ?? quality.terrainNear * 0.3;
+      for (const c of chunks) {
+        const dn = Math.hypot(Math.max(Math.abs(p.x - c.cx) - CH / 2, 0), Math.max(Math.abs(p.z - c.cz) - CH / 2, 0));
+        c.dc = Math.hypot(c.cx - p.x, c.cz - p.z);
+        c.want = dn < hiNear ? 0 : c.dc < quality.terrainNear ? 1 : c.dc < Math.max(800, quality.terrainNear * 2) ? 2 : 3;
+      }
     }
+    if (!pending) return;
+    let next = null; pending = false;
+    for (const c of chunks) {
+      if (c.want === c.level) continue;
+      const build = (c.want === 0 && !c.hi) || (c.want === 1 && !c.mid);
+      if (!build || first) setLevel(c, c.want);
+      else { pending = true; if (!next || c.dc < next.dc) next = c; }
+    }
+    if (next) setLevel(next, next.want);
+    first = false;
+    for (const S of sbs.values()) if (S.dirty) { S.dirty = false; rebuildSB(S); }
   }
   return { update, paintCanvas: cv, DET, waterMat, terrH, chunks, lightPool };
 }
