@@ -170,7 +170,8 @@ export function buildBuildings(scene, world) {
     const fin = st.fins != null ? [...hx(st.fins), st.finSpacing || 1.6] : [0, 0, 0, 0];
     const bse = st.base != null ? hx(st.base) : [-1, -1, -1];
     const sur = st.surround != null ? hx(st.surround) : [-1, -1, -1];
-    const pitched = st.roof !== 'flat' && b.hl === undefined && ring.length < 40;
+    const rf = roofStyle(b, st);
+    const pitched = rf.roof !== 'flat' && b.hl === undefined && ring.length < 40;
     const W = ch.w;
     const allRings = [ring, ...(b.hl || []).map((h) => { const q = []; for (let i = 0; i < h.length; i += 2) q.push([h[i] / 10, h[i + 1] / 10]); return q; })];
     for (const rg of allRings) {
@@ -197,9 +198,9 @@ export function buildBuildings(scene, world) {
     const R = ch.r;
     let roof = null;
     // steep slate roofs (style.pitch, e.g. Tudor-Gothic halls): deeper, steeper skirt that nearly meets at a ridge; falls back to the default skirt
-    const steep = () => (st.pitch && (skirtRoof(ring, top, st.pitch, 0.49, 9) || skirtRoof(ring, top, st.pitch, 0.44, 7) || skirtRoof(ring, top, st.pitch, 0.38, 5.5))) || skirtRoof(ring, top, st.roof === 'gable' ? 0.75 : 0.6);
-    if (pitched) { roof = hipRoof(ring, top, st.pitch || (st.roof === 'gable' ? 0.62 : 0.55), b.c === 'house' || b.c === 'greek' ? 0.45 : 0.3, st.roof === 'gable'); if (roof.fill < 0.92) roof = steep(); }
-    else if (st.roof !== 'flat' && !b.hl) roof = steep();
+    const steep = () => (rf.pitch && (skirtRoof(ring, top, rf.pitch, 0.49, 9) || skirtRoof(ring, top, rf.pitch, 0.44, 7) || skirtRoof(ring, top, rf.pitch, 0.38, 5.5))) || skirtRoof(ring, top, rf.roof === 'gable' ? 0.75 : 0.6);
+    if (pitched) { roof = hipRoof(ring, top, rf.pitch || (rf.roof === 'gable' ? 0.62 : 0.55), b.c === 'house' || b.c === 'greek' ? 0.45 : 0.3, rf.roof === 'gable', rf.rise, rf.ang); if (roof.fill < 0.92) roof = steep(); }
+    else if (rf.roof !== 'flat' && !b.hl) roof = steep();
     if (roof) {
       for (let i = 0; i < roof.pos.length; i += 3) { R.pos.push(roof.pos[i], roof.pos[i + 1], roof.pos[i + 2]); R.col.push(tmpR.r, tmpR.g, tmpR.b); R.p.push(1); }
       R.nrm.push(...roof.nrm); R.ruv.push(...roof.uv); tris += roof.pos.length / 9;
@@ -216,7 +217,7 @@ export function buildBuildings(scene, world) {
   const hv = [];
   world.buildings.forEach((b) => {
     if (b.hidden || SKIP.has(b.id) || b.hp || b.c === 'house' || b.c === 'greek' || b.h < 8) return;
-    const st = styleFor(b); if (st.roof !== 'flat' || st.hvac === false) return;
+    const st = styleFor(b); if (roofStyle(b, st).roof !== 'flat' || st.hvac === false) return;
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < b.r.length; k += 2) { x0 = Math.min(x0, b.r[k] / 10); x1 = Math.max(x1, b.r[k] / 10); z0 = Math.min(z0, b.r[k + 1] / 10); z1 = Math.max(z1, b.r[k + 1] / 10); }
     const area = (x1 - x0) * (z1 - z0); if (area < 500) return;
     const n = Math.min(6, Math.floor(area / 600)); const seed = hash2(b.r[0], b.r[1]);
@@ -267,6 +268,15 @@ export function buildBuildings(scene, world) {
   }
   scene.add(group);
   return { group, colliders: new Float32Array(colliders), tris, meshes, wallMat };
+}
+
+// Roof form: researched per-id / named styles win; otherwise the USGS 3DEP lidar hint from tools/lidar_roofs.py
+// (b.lr 'f' flat | 'g' gable | 'h' hip, b.lp pitch, b.lrh measured eave-to-ridge rise, b.la ridge bearing in degrees) beats the archetype.
+function roofStyle(b, st) {
+  const o = BY_ID[b.id] || (b.pid && BY_ID[b.pid]);
+  if (!b.lr || (o && o.roof) || (b.n && NAMED[b.n])) return { roof: st.roof, pitch: st.pitch };
+  if (b.lr === 'f') return { roof: 'flat' };
+  return { roof: b.lr === 'g' ? 'gable' : 'hip', pitch: b.lp, rise: b.lrh, ang: b.la };
 }
 
 function capFlat(ring, y, R, col, pitched, holes) {
@@ -324,7 +334,7 @@ function skirtRoof(ring, y, pitch, frac = 0.42, maxD = 5.5) {
 }
 
 // Hip (or gable) roof over the footprint's minimum-area oriented rectangle, with an overhang.
-function hipRoof(ring, y, pitch, over, gable) {
+function hipRoof(ring, y, pitch, over, gable, rise0, ang) {
   // convex hull
   const pts = ring.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -348,10 +358,12 @@ function hipRoof(ring, y, pitch, over, gable) {
   // long axis along a
   let swap = false;
   if (b1 - b0 > a1 - a0) { swap = true; }
+  // measured ridge bearing: run the ridge along whichever rectangle axis it is closer to
+  if (ang !== undefined) { const d = Math.abs(((Math.atan2(s, c) * 180 / Math.PI - ang) % 180 + 270) % 180 - 90); swap = d > 45; }
   const toW = (a, b) => [a * c - b * s, a * s + b * c];
   const La = a1 - a0, Lb = b1 - b0;
   const along = swap ? Lb : La, across = swap ? La : Lb;
-  const rise = Math.min(across / 2 * pitch, pitch > 0.9 ? 10 : 6);
+  const rise = rise0 ? Math.min(rise0, across / 2 * 1.6) : Math.min(across / 2 * pitch, pitch > 0.9 ? 10 : 6);
   const inset = gable ? 0 : Math.min(across / 2, along / 2);
   // corners in (A along, B across) local frame
   const P = (A, B) => swap ? toW(a0 + B, b0 + A) : toW(a0 + A, b0 + B);

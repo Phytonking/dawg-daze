@@ -55,6 +55,10 @@ Phones on the same Wi-Fi can open `http://<your-computer's-LAN-IP>:5173`.
 
 - `tools/fetch_osm.mjs` → OpenStreetMap via Overpass (buildings, roads, paths, land cover, trees, 600+ POIs).
 - `tools/fetch_dem.mjs` → AWS Terrain Tiles (terrarium, USGS 3DEP-derived) resampled to a 4 m grid.
+- `tools/lidar_fetch.py` + `tools/lidar_roofs.py` → USGS 3DEP lidar (King County 2021, QL1, from the public
+  `usgs-lidar-public` Entwine bucket): per-building roof heights and roof form (flat / gable / hip, ridge bearing,
+  pitch) into `data/cache/lidar_roofs.json`. Needs python3 with `laspy[lazrs]`, numpy, scipy; raw LAZ stays in the
+  gitignored `data/cache/lidar/`. Hand-built landmarks and OSM 3D building parts keep their OSM heights.
 - `tools/build_world.mjs` → projects to local metres (origin: Red Square), simplifies, classifies buildings
   (UW, dorm, apartments, The Ave mixed-use, Greek Row, houses…), attaches POIs to buildings, bakes the footpath nav
   graph and packs `data/world.json.gz` + `data/height.u16.gz`.
@@ -72,6 +76,8 @@ Phones on the same Wi-Fi can open `http://<your-computer's-LAN-IP>:5173`.
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. The baked
   `data/world.json.gz` is a derivative database and is also ODbL.
 - Elevation: AWS Terrain Tiles / Mapzen (USGS 3DEP, public domain).
+- Building heights and roof shapes: USGS 3D Elevation Program lidar, WA King County 2021 (public domain), via the
+  USGS/AWS public Entwine point tiles.
 - Street-level reference imagery: [Mapillary](https://www.mapillary.com) contributors (CC BY-SA 4.0), used only to
   research facade colours and layouts; no imagery is shipped. Image ids are noted in `src/styles_local.js`.
 - Font: Chakra Petch (SIL OFL) via Google Fonts.
