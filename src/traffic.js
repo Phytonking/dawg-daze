@@ -33,6 +33,29 @@ export function makeBusGeo() {
   const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return out;
 }
 
+// Far-crowd walkers (src/walkers.js) bucketed on a 12 m grid once per frame, so every vehicle can ask "is anyone
+// standing in front of me?" by looking at <= 4 cells instead of scanning hundreds of walkers.
+export class WalkerGrid {
+  constructor() { this.cells = new Map(); this.used = []; }
+  update(W) {
+    for (const a of this.used) a.length = 0; this.used.length = 0;
+    if (!W) return;
+    for (const w of W) {
+      const k = Math.floor(w.x / 12) * 100003 + Math.floor(w.z / 12);
+      let a = this.cells.get(k); if (!a) this.cells.set(k, a = []);
+      if (!a.length) this.used.push(a); a.push(w);
+    }
+  }
+  /** any walker within r (<= 6 m) of (x, z) */
+  any(x, z, r) {
+    for (let gx = Math.floor((x - r) / 12); gx <= Math.floor((x + r) / 12); gx++) for (let gz = Math.floor((z - r) / 12); gz <= Math.floor((z + r) / 12); gz++) {
+      const a = this.cells.get(gx * 100003 + gz); if (!a) continue;
+      for (const w of a) if (Math.abs(w.x - x) < r && Math.abs(w.z - z) < r && Math.hypot(w.x - x, w.z - z) < r) return true;
+    }
+    return false;
+  }
+}
+
 export function buildTraffic(scene, world, groundAt, count = 70, opts = {}) {
   const MAJOR = /^(primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential)$/;
   const segs = [];
@@ -78,7 +101,7 @@ export function buildTraffic(scene, world, groundAt, count = 70, opts = {}) {
     return { x: a[0] + (b[0] - a[0]) * t - dz * lane, z: a[1] + (b[1] - a[1]) * t + dx * lane, yaw: Math.atan2(dx, dz) };
   }
 
-  function update(dt, player, night, npcs) {
+  function update(dt, player, night, npcs, walkers) {
     let ci = 0, bi = 0;
     const hideBuses = !!opts.hideBuses?.(); // live King County Metro buses (src/transit.js) replace the simulated ones
     for (let ai = 0; ai < agents.length; ai++) {
@@ -95,6 +118,7 @@ export function buildTraffic(scene, world, groundAt, count = 70, opts = {}) {
       const fx = a.x + Math.sin(a.yaw) * (a.bus ? 8 : 5), fz = a.z + Math.cos(a.yaw) * (a.bus ? 8 : 5), rr = a.bus ? 6 : 4;
       let ahead = Math.hypot(player.pos.x - fx, player.pos.z - fz) < rr;
       if (!ahead && npcs) for (const n of npcs) { if (!n.hidden && Math.abs(n.x - fx) < rr && Math.abs(n.z - fz) < rr && Math.hypot(n.x - fx, n.z - fz) < rr) { ahead = true; break; } }
+      if (!ahead && walkers) ahead = walkers.any(fx, fz, rr); // far-crowd walkers crossing
       const target = ahead ? 0 : a.vmax * (a.bus ? 0.75 : 1);
       a.v += Math.max(-12 * dt, Math.min(4 * dt, target - a.v));
       a.s += a.v * dt;

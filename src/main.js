@@ -23,7 +23,7 @@ import { applyOverrides } from './styles.js';
 import { buildBridges } from './bridges.js';
 import { buildParking } from './parking.js';
 import { buildFarCity } from './farcity.js';
-import { buildTraffic } from './traffic.js';
+import { buildTraffic, WalkerGrid } from './traffic.js';
 import { buildPiers } from './piers.js';
 import { buildContactAO } from './contactao.js';
 import { buildGables } from './gables.js';
@@ -237,6 +237,7 @@ async function boot() {
   TOD.dayOfYear = { spring: 85, summer: 180, autumn: 290, winter: 350 }[settings.season] || 85;
   TOD.rain = +settings.rain; U.uWet.value = TOD.rain > 0.2 ? 1 : 0; // start already wet when loading into drizzle
   TOD.hour = params.has('hour') ? +params.get('hour') : 10.5;
+  const walkerGrid = new WalkerGrid();
   const traffic = buildTraffic(scene, world, groundAt, PHONE ? 48 : 70, { hideBuses: () => game.transit?.live });
   // live King County Metro buses + bus stops with arrivals boards (src/transit.js); snapshots stay simulated unless ?transit
   const transit = game.transit = new Transit({ scene, world, groundAt, game, phone: PHONE, autostart: !SNAP || params.has('transit') });
@@ -331,10 +332,11 @@ async function boot() {
     else if (state === 'custom') { customCam(); player.update(0.0001, new THREE.PerspectiveCamera()); customCam(); }
     npcs.update(dt, TOD.hour, gameDt, player, game);
     dubs.update(dt, player, npcs, TOD.hour, game);
-    traffic.update(dt, player, U.uNight.value, npcs.agents);
-    transit.update(dt, player, npcs.agents);
+    walkerGrid.update(npcs.far?.W); // vehicles yield to far-crowd walkers too
+    traffic.update(dt, player, U.uNight.value, npcs.agents, walkerGrid);
+    transit.update(dt, player, npcs.agents, walkerGrid);
     player.setWet(TOD.rain > 0.2);
-    cyclists.update(dt, player, U.uNight.value, npcs.agents);
+    cyclists.update(dt, player, U.uNight.value, npcs.agents, walkerGrid);
     ducks.update(dt, Math.hypot(dubs.x - fx, dubs.z - fz) < 20);
     for (const f of lmUpdaters) f(dt, camera);
     sky.update(camera, dt);
@@ -439,7 +441,7 @@ async function boot() {
 
   // ---------------- debug handles ----------------
   window.dd = {
-    THREE, scene, camera, renderer, world, player, npcs, dubs, spatial, nav, post, TOD, U, game, ui, transit,
+    THREE, scene, camera, renderer, world, player, npcs, dubs, spatial, nav, post, TOD, U, game, ui, transit, walkerGrid,
     goto(x, z, yaw = player.yaw) { player.place(x, z, yaw); },
     latlon(la, lo, yaw) { const [x, z] = proj(la, lo); player.place(x, z, yaw); },
     setHour(h) { TOD.hour = h; },

@@ -3,8 +3,8 @@
 // static site calls it directly).
 //  - Stops: pole + route-number sign (one texture atlas) + shelter where OSM says so. Two draw calls.
 //  - Buses: vehicles-for-agency/1 polled every ~30 s (paused while the tab is hidden, exponential back-off on errors
-//    or rate limits). Each vehicle is snapped to the road graph and driven along it: a "target" follower dead-reckons
-//    from the last GPS fix, the drawn bus chases it at a speed that closes the gap, so nothing teleports. Buses dwell
+//    or rate limits). Each vehicle is snapped to the road graph and driven along it from where it is drawn to its
+//    newest GPS fix over about one poll interval (so it runs ~30 s behind real time but never jumps or backs up). Buses dwell
 //    at stops on their route and yield to the player / NPCs like the simulated traffic.
 //  - While the feed is healthy the simulated buses in src/traffic.js are hidden; if it fails they come back.
 // Key: OBA_KEY below (TEST is OneBusAway's development key). A player can paste their own in Settings (localStorage).
@@ -71,7 +71,7 @@ export class Transit {
     this.lastPoll = Date.now();
     this.inflight = this.api('vehicles-for-agency/1.json').then((j) => { this.ingest(j); this.fails = 0; this.lastOk = Date.now(); this.lastErr = ''; })
       .catch((e) => { this.fails++; this.lastErr = e.name === 'AbortError' ? 'timed out' : e instanceof TypeError ? 'no connection' : String(e.message || e); })
-      .finally(() => { this.inflight = null; if (this.enabled) this.schedule(this.fails ? Math.min(300e3, this.interval * 2 ** Math.min(this.fails, 4)) : this.interval); });
+      .finally(() => { this.inflight = null; if (this.enabled) this.schedule(this.fails ? (this.fails === 1 ? 5e3 : Math.min(300e3, this.interval * 2 ** Math.min(this.fails - 1, 4))) : this.interval); });
   }
   now() { return Date.now() + this.serverSkew; }
 
@@ -93,18 +93,17 @@ export class Transit {
       seen.add(v.vehicleId);
       const rs = route?.shortName || route?.nullSafeShortName || trip?.routeShortName || '';
       const head = trip?.tripHeadsign || '';
-      const age = Math.min(40, Math.max(0, (now - tFix) / 1000));
       if (!b) {
-        b = { id: v.vehicleId, route: rs, head, f: { ...snap }, g: { ...snap }, rx: x, rz: z, rt: tFix, vEst: 6, v: 4, gAge: 0, dwell: 0, served: new Set(), miss: 0, first: true,
+        b = { id: v.vehicleId, route: rs, head, f: { ...snap }, g: { ...snap }, rx: x, rz: z, rt: tFix, cruise: 0, v: 0, dwell: 0, served: new Set(), miss: 0, first: true,
           color: /Line$/.test(rs) ? RAPID : KCM[(parseInt(v.vehicleId.split('_')[1]) || 0) % 2] };
         this.buses.set(v.vehicleId, b);
-        this.move(b.g, b.vEst * age, null); this.move(b.f, b.vEst * age, null);
-      } else if (tFix !== b.rt) {
-        const dtr = (tFix - b.rt) / 1000, moved = Math.hypot(x - b.rx, z - b.rz);
-        if (dtr > 3) b.vEst = b.vEst * 0.4 + Math.min(15, moved / dtr) * 0.6;
-        b.rx = x; b.rz = z; b.rt = tFix; b.g = { ...snap }; b.gAge = age; this.move(b.g, b.vEst * age, null);
-        const [fx, fz] = this.base(b.f), [gx, gz] = this.base(b.g);
-        if (Math.hypot(gx - fx, gz - fz) > 160) { b.f = { ...b.g }; if (Math.hypot(gx - fx, gz - fz) > 320) b.first = true; }
+      } else if (tFix > b.rt) {
+        // play the bus from where it is drawn to its newest fix over about one poll interval: it runs ~30 s behind
+        // real time, but never overshoots, backs up or jumps (dead-reckoning ahead of sparse fixes overshot at stops)
+        b.rx = x; b.rz = z; b.rt = tFix; b.g = { ...snap };
+        const [fx, fz] = this.base(b.f), [gx, gz] = this.base(b.g), e = Math.hypot(gx - fx, gz - fz);
+        if (e > 400) { b.f = { ...b.g }; b.first = true; } // e.g. after the tab was hidden: place it outright
+        b.cruise = Math.min(15, e / (this.interval / 1000 * 0.85));
       }
       b.route = rs; b.head = head; b.miss = 0;
     }
@@ -258,19 +257,18 @@ export class Transit {
   nearestStop(x, z, r = 4) { let best = null, bd = r; for (const s of this.stopsNear(x, z)) { const d = Math.hypot(s.x + (s.sh ? s.ox * 1.4 : 0) - x, s.z + (s.sh ? s.oz * 1.4 : 0) - z); if (d < bd) { bd = d; best = s; } } return best; }
 
   // ---------------- per frame ----------------
-  update(dt, player, npcs, camera) {
+  update(dt, player, npcs, walkers) {
     if (this.board && Math.hypot(this.board.stop.x - player.pos.x, this.board.stop.z - player.pos.z) > 16) this.closeBoard(true);
     const show = this.live;
     if (!show) { this.mesh.count = 0; for (const L of this.labels) L.sp.visible = false; return; }
     const { m, q, p, sc, up, col } = this.tmp || (this.tmp = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), sc: new THREE.Vector3(1, 1, 1), up: new THREE.Vector3(0, 1, 0), col: new THREE.Color() });
     let n = 0; const near = [];
     for (const b of this.buses.values()) {
-      // the target dead-reckons from the last fix for up to 40 s, then waits for the next one
-      if (b.gAge < 40) { this.move(b.g, b.vEst * dt, null); b.gAge += dt; }
       const [fx, fz] = this.base(b.f), [gx, gz] = this.base(b.g), s = this.segs[b.f.si], hx = s.ux * b.f.d, hz = s.uz * b.f.d;
       const ex = gx - fx, ez = gz - fz, e = Math.hypot(ex, ez), ahead = ex * hx + ez * hz > 0;
-      let want = e < 3 ? b.vEst : ahead ? Math.min(16, b.vEst + e * 0.15) : 0;
-      if ((!ahead && e > 70) || (b.g.si === b.f.si && b.g.d !== b.f.d && e > 4)) { b.f = { ...b.g }; } // fell behind / turned around
+      // cruise toward the newest fix, braking (2 m/s²) to stop on it; far behind us (wrong branch / turned around): re-anchor
+      let want = e > 1.5 && ahead ? Math.min(Math.max(b.cruise, 2), Math.sqrt(4 * e)) : 0;
+      if (!ahead && e > 40) { b.f = { ...b.g }; b.v = 0; } // a fix a little behind (GPS noise at a stop): just wait
       // dwell at stops this route serves (kerb side, just ahead)
       if (b.dwell > 0) { b.dwell -= dt; want = 0; }
       else if (b.v > 0.5) for (const st of this.stopsNear(fx, fz)) {
@@ -282,12 +280,14 @@ export class Transit {
       const lx = b.x ?? fx, lz = b.z ?? fz, fy = b.yaw ?? Math.atan2(hx, hz), ax = lx + Math.sin(fy) * 8, az = lz + Math.cos(fy) * 8;
       let block = Math.hypot(player.pos.x - ax, player.pos.z - az) < 6;
       if (!block && npcs) for (const a of npcs) { if (!a.hidden && Math.abs(a.x - ax) < 6 && Math.abs(a.z - az) < 6 && Math.hypot(a.x - ax, a.z - az) < 6) { block = true; break; } }
+      if (!block && walkers) block = walkers.any(ax, az, 6);
       if (block) want = 0;
       b.v += Math.max(-12 * dt, Math.min(4 * dt, want - b.v));
-      this.move(b.f, b.v * dt, [gx, gz]);
+      if (!this.move(b.f, b.v * dt, [gx, gz]) && e > 6) { b.f = { ...b.g }; b.v = 0; } // ran into a dead end: re-anchor
       // drawn pose: lane offset to the right of travel, low-passed so re-anchors and corners slide instead of jumping
       const s2 = this.segs[b.f.si], [px0, pz0] = this.base(b.f), dx = s2.ux * b.f.d, dz = s2.uz * b.f.d;
       const tx = px0 - dz * s2.lane, tz = pz0 + dx * s2.lane, tyaw = Math.atan2(dx, dz);
+      if (b.x !== undefined && Math.hypot(tx - b.x, tz - b.z) > 30 && Math.hypot(b.x - player.pos.x, b.z - player.pos.z) > 150 && Math.hypot(tx - player.pos.x, tz - player.pos.z) > 150) b.first = true;
       if (b.first || b.x === undefined) { b.x = tx; b.z = tz; b.yaw = tyaw; b.y = this.groundAt(tx, tz); b.first = false; }
       else {
         const k = Math.min(1, dt * 4); b.x += (tx - b.x) * k; b.z += (tz - b.z) * k;
@@ -376,5 +376,5 @@ export class Transit {
   }
   /** minimap: live buses as small squares */
   mapDots(dot) { if (this.live) for (const b of this.buses.values()) dot(b.x, b.z, b.color === RAPID ? '#ff5a4a' : '#f2c230', 3); }
-  debug() { return [...this.buses.values()].map((b) => ({ id: b.id, route: b.route, head: b.head, x: +b.x?.toFixed(1), z: +b.z?.toFixed(1), v: +b.v.toFixed(1), vEst: +b.vEst.toFixed(1), dwell: +b.dwell.toFixed(1), latlon: b.x !== undefined ? unproj(b.x, b.z).map((q) => +q.toFixed(5)) : null })); }
+  debug() { return [...this.buses.values()].map((b) => ({ id: b.id, route: b.route, head: b.head, x: +b.x?.toFixed(1), z: +b.z?.toFixed(1), v: +b.v.toFixed(1), cruise: +b.cruise.toFixed(1), dwell: +b.dwell.toFixed(1), latlon: b.x !== undefined ? unproj(b.x, b.z).map((q) => +q.toFixed(5)) : null })); }
 }
