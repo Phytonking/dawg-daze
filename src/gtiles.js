@@ -11,7 +11,8 @@ import * as THREE from 'three';
 import { U, GLSL_COMMON } from './shared.js';
 import { LAT0, LON0, KX, KZ } from './data.js';
 
-export const KEY_STORE = 'dd.gmapsKey';
+export const KEY_STORE = 'dd.gmapsKey'; // optional per-browser override of the site key
+import { SITE_KEY } from './gtiles_key.js';
 const HIDE = ['terrain', 'rooftops', 'buildings', 'gables', 'bridges', 'piers', 'dockLights', 'landmarks', 'trees', 'props', 'parkedCars', 'farCity', 'downtown'];
 const GEOID_N = -23.0; // EGM/GEOID ellipsoid-minus-orthometric height near Seattle; the runtime calibration refines it
 
@@ -89,7 +90,7 @@ export class GTiles {
     this.yAdj = 0; this.calT = 4; this.calOk = 0; this.calAt = null; this.attrT = 0; this.hideT = 0; this.errN = 0;
     this.ray = new THREE.Raycaster(); this.ray.firstHitOnly = true;
   }
-  get key() { try { return localStorage.getItem(KEY_STORE) || ''; } catch { return ''; } }
+  get key() { let k = ''; try { k = localStorage.getItem(KEY_STORE) || ''; } catch { /* */ } return k || SITE_KEY || ''; }
   setKey(k) { try { if (k) localStorage.setItem(KEY_STORE, k); else localStorage.removeItem(KEY_STORE); } catch { /* */ } }
 
   setEnabled(on) { if (on) this.start(); else this.stop(); }
@@ -98,7 +99,7 @@ export class GTiles {
   async start(test = null) {
     if (this.active) return;
     const key = this.key.trim();
-    if (!key && !test) { this.fail('Paste your Google Maps API key in Settings first.', false); return; }
+    if (!key && !test) { this.failed = 'no key'; return; } // no site key configured: classic world
     this.active = true; this.failed = null; this.errN = 0; this.yAdj = 0; this.calOk = 0; this.calT = 4; this.calAt = null;
     let mod;
     try { mod = await import('../vendor/3d-tiles/3d-tiles.module.js'); } catch (e) { this.fail('Could not load the 3D tiles module.'); console.warn('gtiles: module load failed', e && e.message); return; }
@@ -143,8 +144,7 @@ export class GTiles {
 
   fail(msg, classic = true) {
     this.failed = msg; this.stop();
-    if (this.game.settings.gtiles === 'on') this.game.setSetting('gtiles', 'off');
-    this.game.ui?.toast(msg + (classic ? ' Back to the classic world.' : ''), 5);
+    console.warn('Google 3D tiles unavailable:', msg); // falls back to the game's own buildings for this session
     this.refreshSettings();
   }
   refreshSettings() { if (this.game.ui?.open === 'settings' && this.rerender) this.rerender(); }
@@ -219,24 +219,10 @@ export class GTiles {
   }
 
   // ---------------- settings UI (rendered inside ui.js showSettings) ----------------
-  settingsHTML(seg) {
-    const k = this.key;
-    const status = this.showing ? 'streaming' : this.active ? 'loading…' : this.failed ? esc(this.failed) : '';
-    return `<div class="set-row"><span>Google 3D tiles <small style="opacity:.6">(beta, desktop first)</small></span>${seg('gtiles', ['off', 'on'], ['Off', 'On'])}</div>
-      <div style="font-size:12px;opacity:.8;padding:6px 0 8px;border-bottom:1px solid rgba(255,255,255,.08)">
-        ${k ? `Key saved in this browser only (…${esc(k.slice(-4))}). <button class="btn" id="gtclear" style="padding:2px 10px;font-size:12px">Forget key</button>`
-    : `Photorealistic Google buildings need your own free Google Maps Platform API key: in Google Cloud Console create a project and an API key,
-        enable the <b>Map Tiles API</b>, and restrict the key by HTTP referrer to this site. Paste it here; it stays in this browser (localStorage) and is only sent to Google.
-        <div style="display:flex;gap:6px;margin-top:6px"><input id="gtkey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste API key" style="flex:1;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:inherit">
-        <button class="btn" id="gtsave" style="padding:4px 12px;font-size:12px">Save</button></div>`}
-        ${status ? `<div style="margin-top:4px;opacity:.85">Status: ${status}</div>` : ''}
-      </div>`;
+  settingsHTML() {
+    const status = this.showing ? 'on' : this.active ? 'loading…' : 'unavailable, showing the game\'s own buildings';
+    return `<div class="set-row"><span>Photorealistic buildings <small style="opacity:.6">(Google Maps 3D tiles)</small></span><span style="font-size:13px;opacity:.8">${status}</span></div>`;
   }
-  bindSettings(el, rerender) {
-    this.rerender = rerender;
-    const save = el.querySelector('#gtsave'), inp = el.querySelector('#gtkey'), clr = el.querySelector('#gtclear');
-    if (save) save.onclick = () => { const v = (inp.value || '').trim(); if (!/^[\w-]{20,}$/.test(v)) { this.game.ui?.toast('That does not look like an API key.'); return; } this.setKey(v); rerender(); };
-    if (inp) inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') save.click(); };
-    if (clr) clr.onclick = () => { this.setKey(''); if (this.game.settings.gtiles === 'on') this.game.setSetting('gtiles', 'off'); else this.stop(); rerender(); };
-  }
+  bindSettings(el, rerender) { this.rerender = rerender; }
+
 }

@@ -41,7 +41,7 @@ const frame = () => new Promise((r) => setTimeout(r, 0));
 // game hours per real second: 'fast' 1 s = 1 game min; 'campus' 1 s = 10 game s, slow enough to watch the class rhythm
 const CLOCK_RATE = { fast: 1 / 60, campus: 1 / 360 };
 const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
-const DEFAULTS = { era: 'ps2', quality: 'auto', clock: 'fast', season: 'spring', rain: '0', people: PHONE ? '30' : '50', sens: 1, gtiles: 'off', transit: 'live' };
+const DEFAULTS = { era: 'ps2', quality: 'auto', clock: 'fast', season: 'spring', rain: '0', people: PHONE ? '30' : '50', sens: 1, transit: 'live' };
 let settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('dd.settings') || '{}')); } catch { /* */ }
 for (const k of ['era', 'season', 'rain', 'hour']) if (params.has(k) && k !== 'hour') settings[k] = params.get(k);
@@ -227,7 +227,6 @@ async function boot() {
       if (k === 'rain') TOD.rain = +v;
       if (k === 'season') { trees.dispose(); trees = buildTrees(scene, world, spatial, quality, v, false); /* same trunks: keep the first build's colliders */ trees.culler.update(camera, true); game.shadows?.reclassify(); game.season = v; TOD.dayOfYear = { spring: 85, summer: 180, autumn: 290, winter: 350 }[v]; }
       if (k === 'people') npcs.max = Math.min(+v, npcs.crowd.max);
-      if (k === 'gtiles') game.gtiles?.setEnabled(v === 'on');
       if (k === 'transit') game.transit?.setEnabled(v !== 'sim');
     },
     toTitle: () => toTitle(),
@@ -407,9 +406,11 @@ async function boot() {
   const shadows = initShadows(renderer, scene, { size: PHONE ? 1024 : 2048, radius: SHADOW_R, every: PHONE ? 2 : 1, strength: () => 1 - 0.65 * Math.min(1, TOD.rain) });
   shadows.enabled = qName() !== 'low';
   game.shadows = shadows;
-  // optional Google Photorealistic 3D Tiles (src/gtiles.js): off unless the player turned it on with their own key
+  // Google Photorealistic 3D Tiles (src/gtiles.js) are the default look of the world (site key in src/gtiles_key.js);
+  // the game's own buildings remain underneath as colliders and as the fallback if tiles fail. ?classic skips them
+  // (the headless play check and snapshot tools use the classic world so they don't depend on Google).
   const gtiles = game.gtiles = new GTiles({ scene, camera, renderer, post, game, phone: PHONE });
-  if (settings.gtiles === 'on' && (!SNAP || params.has('gtiles'))) gtiles.start();
+  if (!params.has('classic') && (!SNAP || params.has('gtiles'))) gtiles.start();
   function render() { gtiles.update(); shadows.update(camera, player.pos); post.render(scene, camera, U.uNight.value); }
   function loop(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
