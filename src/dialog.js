@@ -2,6 +2,7 @@
 // rapport with the player. Options offered and the NPC's answers both depend on that state.
 import { GOALS, fmtHour } from './npc.js';
 import { infoFor, catLabel } from './places.js';
+import { COURSES } from './activities.js';
 
 const pick = (arr, seed) => arr[Math.abs(Math.floor(seed)) % arr.length];
 function mood(p) { const N = p.needs; const bad = N.hunger * 0.9 + (1 - N.energy) + N.study * 0.6 * p.traits.studious; return bad > 1.6 ? 'stressed' : bad > 1.0 ? 'ok' : 'great'; }
@@ -24,9 +25,56 @@ function sayWhy(g, p, game) {
   }
 }
 
+// What the player is up to right now (mini-game in progress), from the NPC's point of view
+function aboutPlayer(a, game, seed) {
+  const C = game.acts?.mg?.cur; if (!C) return null;
+  if (C.kind === 'coffee' && C.phase === 'deliver') return pick([`Ooh, is that ${/^[aeiou]/.test(C.drink) ? 'an' : 'a'} ${C.drink}? Smells amazing. You'd better run, ${C.who} is waiting at ${C.to.n}!`, `Coffee delivery? For ${C.who}? Respect. Don't let it go cold!`, `Careful with that ${C.drink}! Don't spill it on me.`], seed);
+  if (C.kind === 'coffee') return pick([`Coffee run? ${C.cafe.n} is the move.`, `Heading to ${C.cafe.n}? Get me something too, ha.`], seed);
+  if (C.kind === 'bell') return pick([`Wait, aren't you late for ${C.code}? Go go go!`, `${C.hall}? That's a sprint from here. Why are you talking to me, run!`, `The bell's about to go for ${C.code}, isn't it? I can see it in your face.`], seed);
+  if (C.kind === 'fetch') return pick([`Is Dubs playing fetch with you?! Best day ever.`, `Throw it far, he loves the long ones!`], seed);
+  return null;
+}
+// the player's report card: GPA, Husky Points and today's to-do list
+function aboutProgress(game, seed) {
+  const A = game.acts; if (!A) return `I don't really know you yet, ha.`;
+  const ts = A.day.tasks, done = ts.filter((t) => t.have >= t.n).length, gpa = A.gpa.n ? A.gpa.sum / A.gpa.n : null, out = [];
+  if (gpa === null) out.push(pick([`You haven't sat in on a single lecture yet? Walk up to any lecture hall and press E.`, `No grades yet? The lectures are actually kind of fun, try one.`], seed));
+  else if (gpa >= 3.7) out.push(pick([`A ${gpa.toFixed(2)} GPA? Okay, teach me your ways.`, `${gpa.toFixed(2)}?! Dean's list, look at you.`], seed));
+  else if (gpa >= 3.0) out.push(pick([`${gpa.toFixed(2)} is solid. Honestly better than me.`, `A ${gpa.toFixed(2)}, nice. Keep showing up and it'll climb.`], seed));
+  else if (gpa >= 2.0) out.push(pick([`${gpa.toFixed(2)}... hey, C's get degrees. Hit up office hours?`, `A ${gpa.toFixed(2)}. There's always the curve.`], seed));
+  else out.push(pick([`Oof, a ${gpa.toFixed(2)}. Maybe actually read the slides before the next one?`, `${gpa.toFixed(2)}... we don't have to talk about it.`], seed));
+  if (A.hp >= 1000) out.push(`And ${A.hp} Husky Points? You're everywhere.`);
+  else if (A.hp > 0) out.push(`${A.hp} Husky Points so far.`);
+  out.push(done === ts.length ? `And you finished your whole list today. Husky of the Day!` : done ? `${done} of ${ts.length} on your to-do list, not bad.` : `Nothing ticked off your list yet though.`);
+  return out.join(' ');
+}
+// a tip pointing at the first unfinished to-do item; returns { text, waypoint }
+function tipFor(a, game, seed) {
+  const A = game.acts; if (!A) return null;
+  const t = A.day.tasks.find((q) => q.have < q.n); if (!t) return { text: `You've done everything on your list today? Just enjoy campus then. Maybe get some teriyaki on the Ave.` };
+  const w = A.target(t), p = a.p;
+  if (t.k === 'course') {
+    const c = COURSES.find((q) => q.code === t.code), mine = p.classes.find((q) => q.code === t.code);
+    return { text: `${t.code} meets in ${c.hall}. ${c.prof} is ${pick(['great', 'tough but fair', 'kind of hilarious'], seed)}${mine ? ` — wait, I'm in that one too, at ${fmtHour(mine.t)}! Sit with me.` : ', sit near the front.'} Questions get timed, so don't overthink.`, waypoint: w };
+  }
+  if (t.k === 'visit') return { text: pick([`You should go see ${t.place} today. Trust me.`, `Have you been to ${t.place} yet? It's worth it.`], seed) + ` I'll put it on your map.`, waypoint: w };
+  if (t.k === 'bell') return { text: `Try beating the bell sometime: open your planner (J) and sprint. Shortcuts across the lawns help.` };
+  if (t.k === 'coffee') { const c = game.acts.mg.cafes[Math.floor(seed) % Math.max(1, game.acts.mg.cafes.length)]; return { text: `Do a coffee run! ${c ? c.n : 'Any café on the Ave'} has orders waiting. Press E at the counter.`, waypoint: c ? { x: c.x, z: c.z, name: c.n } : null }; }
+  if (t.k === 'fetch' || t.k === 'ball' || t.k === 'pet') { const d = game.dubsInfo(); return { text: `Dubs is ${d.dist < 30 ? 'right around here' : `${d.dir} of here`}. ${t.k === 'pet' ? 'He loves a good scratch.' : 'Bring the ball (F), he never gets tired.'}`, waypoint: w }; }
+  if (t.k === 'talk') return { text: `Talk to more people! Most of us don't bite. Well, except during finals.` };
+  if (t.k === 'lecture' || t.k === 'ace') return { text: `The closest lecture hall is ${w ? w.name : 'nearby'}. Walk up and press E to sit in.`, waypoint: w };
+  if (t.k === 'stamp') return { text: `Hunt for passport stamps: landmarks like Suzzallo, Drumheller Fountain and the Quad all have one.` };
+  return { text: t.text + '? You got this.' };
+}
+
 export function greeting(a, game) {
   const p = a.p, m = mood(p), first = p.name.split(' ')[0];
   const seed = p.id + p.met;
+  const ab = aboutPlayer(a, game, seed + Math.floor(game.hour * 7)); if (ab) return ab;
+  if (a.goal?.goal === 'class' && a.goal.cls && !a.hidden) { const c = a.goal.cls; return a.hurry ? pick([`Sorry, can't stop, ${c.code} starts at ${fmtHour(c.t)}!`, `Ah, I'm gonna be late for ${c.code}!`], seed) : pick([`Hey! Just heading to ${c.code} in ${c.where.name}.`, `Hi! Off to ${c.code}${c.title ? `, ${c.title}` : ''}. Wish me luck.`], seed); }
+  if (a.act === 'queue') return pick([`Hey. This line is taking forever.`, `Hi! Are you in line too? It's worth the wait, I promise.`], seed);
+  if (a.act === 'frisbee') return pick([`Heads up! Oh — hi! Wanna play?`, `Hey! Careful, frisbee zone.`], seed);
+  if (a.act === 'lawn') return pick([`Mmh? Oh, hey. Just soaking up the sun.`, `Hi! Best lawn on campus, right?`], seed);
   if (p.met > 0 && p.rapport >= 3) return pick([`${first}! Hey, it's you again. What's up?`, `Oh hey! Good to see you again.`, `There you are! Go Dawgs!`], seed);
   if (p.met > 0) return pick([`Oh — hi again.`, `Hey, we talked earlier, right?`], seed);
   if (p.role === 'tourist') return pick([`Hi! Sorry, is this the way to the cherry trees?`, `Hello! Beautiful campus, isn't it?`], seed);
@@ -47,13 +95,15 @@ export function greeting(a, game) {
 }
 
 export function options(a, game) {
-  const p = a.p, o = [];
-  o.push({ id: 'doing', label: 'Where are you headed?' });
+  const p = a.p, o = [], A = game.acts;
+  o.push({ id: 'doing', label: a.state === 'dwell' || a.act ? 'What are you up to?' : 'Where are you headed?' });
+  if (A && A.day.tasks.some((t) => t.have < t.n)) o.push({ id: 'tip', label: 'Any tips for today?' });
   o.push({ id: 'food', label: 'Know any good food around here?' });
+  if (A && (A.gpa.n || A.hp)) o.push({ id: 'me', label: 'How am I doing?' });
   o.push({ id: 'place', label: 'What is this place?' });
   if (p.role === 'student') o.push({ id: 'major', label: 'What do you study?' });
   o.push({ id: 'dawgs', label: 'Go Dawgs!' });
-  o.push({ id: 'dubs', label: 'Have you seen Dubs?' });
+  if (game.dubsInfo().dist > 15 || o.length < 7) o.push({ id: 'dubs', label: 'Have you seen Dubs?' });
   if (!a.following) o.push({ id: 'hang', label: 'Want to walk around with me?' });
   else o.push({ id: 'unhang', label: "I'll let you go." });
   o.push({ id: 'bye', label: 'See you!' });
@@ -71,12 +121,24 @@ export function answer(id, a, game) {
       const second = a.choices && a.choices[1];
       const where = g.dest.name === 'here' ? 'right here' : g.dest.name;
       text = g.goal === 'class' && g.cls ? `I've got ${g.cls.code}${g.cls.title ? ` (${g.cls.title})` : ''} in ${g.dest.name} — it starts at ${fmtHour(g.cls.t)}.`
+        : a.act === 'queue' ? `Waiting in line at ${g.dest.name}. ${sayWhy(g, p, game).replace(/^./, (c) => c.toUpperCase())}.`
+        : a.act === 'frisbee' ? `Frisbee! Between classes is the best time for it.`
+        : a.act === 'bench' ? `Just sitting here ${g.why}.`
+        : a.act === 'lawn' ? `${a.spot?.pose === 4 ? 'Lying' : 'Sitting'} in the grass ${g.why}. ${game.season === 'spring' ? 'Cherry blossoms, sun, no lecture. Perfect.' : 'Seattle sun is rare, gotta use it.'}`
+        : a.act === 'circle' ? `${g.why[0].toUpperCase() + g.why.slice(1)}.`
         : g.dest.name === 'here' ? `Just hanging out right here — ${sayWhy(g, p, game)}.`
         : `I'm about to ${verb} ${where}. ${sayWhy(g, p, game).replace(/^./, (c) => c.toUpperCase())}.`;
       if (second) text += ` ${pick(['Kinda tempted to', 'Part of me wants to', 'Could also'], seed)} ${GOALS[second.goal]?.verb || 'go to'} ${second.dest.name} though.`;
       if (g.goal === 'class' && a.hurry) text += ` I'm gonna be late!`;
       break;
     }
+    case 'tip': {
+      const t = tipFor(a, game, seed); text = t ? t.text : `Just explore. Campus is huge.`;
+      if (t?.waypoint) effect = { waypoint: t.waypoint };
+      p.rapport += 0.3;
+      break;
+    }
+    case 'me': text = aboutProgress(game, seed); break;
     case 'food': {
       const dist = (d) => Math.hypot(game.nav.x[d.node] - a.x, game.nav.z[d.node] - a.z);
       let spot = p.favFood.slice().sort((u, v) => dist(u) - dist(v))[0] || null;
