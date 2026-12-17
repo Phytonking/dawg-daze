@@ -100,6 +100,7 @@ export function applyOverrides(world) {
 const GLASS = A(0x9aa6ae, 0x3a3d42, 5, 3, 4.0, 'flat', 0x8d8a84, { frame: 0x34373c });
 const MAT_TILE = { brick: 0, stone: 1, sandstone: 1, limestone: 1, concrete: 2, wood: 3, plaster: 4, metal: 7, steel: 7 };
 export function styleFor(b, idx) {
+  if (b.g && b.par) return styleFor(b.par); // lidar roof level: exactly its outline's style
   if (b.pid && !BY_ID[b.id]) {
     // building part: own glass/material tags first, then the parent's researched style, then NAMED / archetype
     if (b.glass) return GLASS;

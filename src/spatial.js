@@ -50,6 +50,12 @@ export class Spatial {
     for (const bi of a) { const b = this.world.buildings[bi]; if (x < b.bb[0] || x > b.bb[2] || z < b.bb[1] || z > b.bb[3]) continue; if (Spatial.pip(x, z, b.r, 0.1)) return bi; }
     return -1;
   }
+  /** highest roof (y + h) of the buildings whose footprint contains (x,z), or -Infinity */
+  topAt(x, z) {
+    const a = this.bcell.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); let t = -Infinity; if (!a) return t;
+    for (const bi of a) { const b = this.world.buildings[bi]; if (x < b.bb[0] || x > b.bb[2] || z < b.bb[1] || z > b.bb[3]) continue; if (b.y + b.h > t && Spatial.pip(x, z, b.r, 0.1)) t = b.y + b.h; }
+    return t;
+  }
   /** nearest building within maxD of (x,z): {bi, d} */
   nearestBuilding(x, z, maxD = 10) {
     let best = -1, bd = maxD;

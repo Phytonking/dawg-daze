@@ -59,6 +59,9 @@ Phones on the same Wi-Fi can open `http://<your-computer's-LAN-IP>:5173`.
   `usgs-lidar-public` Entwine bucket): per-building roof heights and roof form (flat / gable / hip, ridge bearing,
   pitch) into `data/cache/lidar_roofs.json`. Needs python3 with `laspy[lazrs]`, numpy, scipy; raw LAZ stays in the
   gitignored `data/cache/lidar/`. Hand-built landmarks and OSM 3D building parts keep their OSM heights.
+- `tools/lidar_levels.py` → splits stepped roofs (podium + tower, setbacks) from the same 0.5 m lidar grid into
+  height levels with clean polygons, written to `data/cache/lidar_levels.json`; `build_world` adds each upper level
+  as a generated building part on top of the level below. Also needs shapely and scikit-image.
 - `tools/build_world.mjs` → projects to local metres (origin: Red Square), simplifies, classifies buildings
   (UW, dorm, apartments, The Ave mixed-use, Greek Row, houses…), attaches POIs to buildings, bakes the footpath nav
   graph and packs `data/world.json.gz` + `data/height.u16.gz`.

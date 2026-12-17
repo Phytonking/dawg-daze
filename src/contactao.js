@@ -28,7 +28,7 @@ export function buildContactAO(scene, world, opts = {}) {
     return chunks.get(k);
   };
   for (const b of world.buildings) {
-    if (b.hidden || b.h < 2.5 || b.r.length < 6) continue;
+    if (b.hidden || b.g || b.h < 2.5 || b.r.length < 6) continue;
     chunkAt(b.r[0] / 10, b.r[1] / 10).list.push(b);
   }
   // raised landmark paving: { poly, lift, bb }. surfH = the walkable top at (x, z) (terrain + the paving's lift)

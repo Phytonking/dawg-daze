@@ -174,17 +174,22 @@ export function buildBuildings(scene, world) {
       return;
     }
     const st = styleFor(b, bi);
+    // lidar roof levels (b.g): drawn like their outline (same style, colour jitter, bays, shop-floor pad), standing on
+    // the roof of the level below (b.sup), and colliding / naming as the outline
+    const P = b.g && b.par ? b.par : b, cbi = b.g && b.pbi !== undefined ? b.pbi : bi;
     const ring = []; for (let i = 0; i < b.r.length; i += 2) ring.push([b.r[i] / 10, b.r[i + 1] / 10]);
     let cx = 0, cz = 0; ring.forEach((p) => { cx += p[0]; cz += p[1]; }); cx /= ring.length; cz /= ring.length;
     const ch = getChunk(cx, cz);
-    const seed = hash2(b.r[0] * 3, b.r[1] * 7);
+    const seed = hash2(P.r[0] * 3, P.r[1] * 7);
     // per-building colour jitter so blocks of the same archetype differ
     tmpC.setHex(st.wall).multiplyScalar(0.92 + seed * 0.16);
-    if (b.bc && !(b.n && NAMED[b.n]) && !BY_ID[b.id]) { try { tmpC.set(b.bc); } catch { /* bad tag */ } }
+    if (P.bc && !(P.n && NAMED[P.n]) && !BY_ID[P.id]) { try { tmpC.set(P.bc); } catch { /* bad tag */ } }
     tmpT.setHex(st.trim);
     // storefront buildings on a slope: put the shop floor at street level (lowest ground), not the median pad
     const pad = st.ground === 1 && b.y - b.y0 > 0.8 ? b.y0 + 0.15 : b.y;
-    const base = b.mh ? b.y + b.mh : b.y0 - 0.6, top = pad === b.y ? b.y + b.h : Math.max(pad + b.h, b.y + 2.5);
+    const top = pad === b.y ? b.y + b.h : Math.max(pad + b.h, b.y + 2.5);
+    const base = b.g && b.sup && b.sup._top !== undefined ? b.sup._top : b.mh ? b.y + b.mh : b.y0 - 0.6;
+    b._top = top;
     const H = top - pad; // facade height above the shop floor
     const floorH = st.floor, bay = st.win === 3 ? 1.6 : (b.c === 'house' || b.c === 'greek' ? 3.2 : 2.6 + seed * 0.8);
     const winW = st.win === 0 ? 0.42 + seed * 0.12 : 0.5;
@@ -213,12 +218,12 @@ export function buildBuildings(scene, world) {
           W.f.push(floorH, winW, bay, st.tile); W.g.push(st.ground || 0, seed, H, st.win); W.awn.push(...awn); W.frm.push(...frm); W.low.push(...low); W.fin.push(...fin); W.base.push(...bse); W.sur.push(...sur);
         }
         tris += 2;
-        colliders.push(p[0], p[1], q[0], q[1], top, bi);
+        colliders.push(p[0], p[1], q[0], q[1], top, cbi);
       }
     }
     // Roof
     tmpR.setHex(st.roofC).multiplyScalar(0.9 + seed * 0.2);
-    if (b.rc && !(b.n && NAMED[b.n]) && !BY_ID[b.id]) { try { tmpR.set(b.rc); } catch { /* */ } }
+    if (P.rc && !(P.n && NAMED[P.n]) && !BY_ID[P.id]) { try { tmpR.set(P.rc); } catch { /* */ } }
     const R = ch.r;
     let roof = null;
     // steep slate roofs (style.pitch, e.g. Tudor-Gothic halls): deeper, steeper skirt that nearly meets at a ridge; falls back to the default skirt
@@ -234,7 +239,7 @@ export function buildBuildings(scene, world) {
       capFlat(ring, top, R, tmpR, 0, b.hl);
       tris += ring.length;
     }
-    if (b.mh > 0.5) { const under = tmpR.clone().multiplyScalar(0.6); capFlat(ring, base, R, under, 0, b.hl); }
+    if (b.mh > 0.5 && !b.g) { const under = tmpR.clone().multiplyScalar(0.6); capFlat(ring, base, R, under, 0, b.hl); }
   });
 
   // rooftop mechanical units on big flat roofs (one instanced draw call)
@@ -250,6 +255,7 @@ export function buildBuildings(scene, world) {
       const x = x0 + (x1 - x0) * (0.2 + 0.6 * u), z = z0 + (z1 - z0) * (0.2 + 0.6 * v);
       let inside = false; for (let k = 0, j = b.r.length - 2; k < b.r.length; j = k, k += 2) { const xi = b.r[k] / 10, zi = b.r[k + 1] / 10, xj = b.r[j] / 10, zj = b.r[j + 1] / 10; if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) inside = !inside; }
       if (!inside) continue;
+      if (b.kids && b.kids.some((k) => pipFlat(x, z, k.r))) continue; // under a taller roof level
       hv.push([x, b.y + b.h, z, 2 + u * 4, 1.2 + v * 1.6, 2 + v * 4]);
     }
   });
@@ -301,6 +307,12 @@ function roofStyle(b, st) {
   if (!b.lr || (o && o.roof) || (b.n && NAMED[b.n])) return { roof: st.roof, pitch: st.pitch };
   if (b.lr === 'f') return { roof: 'flat' };
   return { roof: b.lr === 'g' ? 'gable' : 'hip', pitch: b.lp, rise: b.lrh, ang: b.la };
+}
+
+function pipFlat(x, z, r) {
+  let c = false;
+  for (let k = 0, j = r.length - 2; k < r.length; j = k, k += 2) { const xi = r[k] / 10, zi = r[k + 1] / 10, xj = r[j] / 10, zj = r[j + 1] / 10; if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) c = !c; }
+  return c;
 }
 
 function capFlat(ring, y, R, col, pitched, holes) {

@@ -132,6 +132,7 @@ function lidarRoof(id, h, hSrc, pad, t) {
   } else if (L.rf === 'flat') out.lr = 'f';
   return out;
 }
+const lidarOK = new Map(); // id -> { pad, hSrc, h0 } for outlines whose lidar roof was accepted
 const buildings = [];
 const skipB = new Set(['roof', 'no', 'carport', 'ruins']);
 for (const e of osm.elements) {
@@ -187,6 +188,7 @@ for (const e of osm.elements) {
     const pad = gs[Math.floor(gs.length / 2)], gmin = gs[0];
     const id = e.type[0] + e.id;
     const lid = lidarRoof(id, h, hSrc, pad, t);
+    if (lid) lidarOK.set(id, { pad, hSrc, h0: h });
     if (lid) {
       if (Math.abs(lid.h - h) > 0.05) { lidarStats.h++; lidarStats.dh.push(lid.h - h); } else lidarStats.kept++;
       h = lid.h; lidarStats[lid.lr === 'g' ? 'gable' : lid.lr === 'h' ? 'hip' : 'flat'] += lid.lr ? 1 : 0;
@@ -244,6 +246,47 @@ for (const e of osm.elements) {
   }
   for (const i of useParts) buildings[i].hp = 1;
   console.log('parts added', added, 'outlines replaced by parts', useParts.size);
+}
+
+// ---------- lidar roof levels (tools/lidar_levels.py -> data/cache/lidar_levels.json) ----------
+// Outlines whose roof steps (podium + tower, setbacks): the outline becomes the lowest level and each upper level is a
+// generated part ('<id>:l<k>', pid = outline, g = 1) standing on the level below it (sb = that building's id, mh = its
+// height). Researched heights / pitched roofs (BY_ID, NAMED) and landmarks keep their single block.
+{
+  const LV = existsSync('data/cache/lidar_levels.json') ? JSON.parse(readFileSync('data/cache/lidar_levels.json')) : {};
+  const { BY_ID, NAMED, styleFor } = await import('../src/styles.js');
+  let split = 0, added = 0;
+  const n0 = buildings.length, idCount = new Map();
+  for (const b of buildings) idCount.set(b.id, (idCount.get(b.id) || 0) + 1);
+  for (let bi = 0; bi < n0; bi++) {
+    const b = buildings[bi], L = LV[b.id], info = lidarOK.get(b.id);
+    if (!L || !info || b.pid || b.hp || LANDMARK_IDS.has(b.id) || idCount.get(b.id) > 1) continue;
+    if (b.lr === 'g' || b.lr === 'h') continue; // lidar sees a pitched roof overall: keep the single block
+    const o = BY_ID[b.id];
+    if (o && (o.h || o.hide)) continue;
+    if (((o && o.roof) || (b.n && NAMED[b.n])) && styleFor(b).roof !== 'flat') continue;
+    const rel = (v) => v - H.originElev - info.pad;
+    const base = rel(L.b);
+    if (base < 2.5) continue; // the low "level" is a plaza / courtyard, not a roof
+    const tops = L.u.map((u) => rel(u[0]));
+    if (info.hSrc === 'levels' && Math.max(...tops) < 0.5 * info.h0 && info.h0 - Math.max(...tops) > 6) continue;
+    const lv = [];
+    for (let k = 0; k < L.u.length; k++) {
+      const [, r, on, hl] = L.u[k];
+      const sup = on < 0 ? null : lv[on];
+      if (on >= 0 && !sup) { lv.push(null); continue; }
+      const mh = sup ? sup.h : base, h = tops[k];
+      if (h - mh < 2.5) { lv.push(null); continue; }
+      lv.push({ id: `${b.id}:l${k}`, c: b.c, h: +h.toFixed(1), y: b.y, y0: b.y0, r, hl: hl && hl.length ? hl : undefined,
+        pid: b.id, g: 1, sb: sup ? sup.id : b.id, mh: +mh.toFixed(1), lr: 'f' });
+    }
+    const parts = lv.filter(Boolean);
+    if (!parts.length) continue;
+    b.h = +base.toFixed(1); b.lr = 'f'; b.lrh = b.lp = b.la = undefined;
+    for (const p of parts) p.mh = +(p.sb === b.id ? b.h : parts.find((q) => q.id === p.sb).h).toFixed(1);
+    buildings.push(...parts); split++; added += parts.length;
+  }
+  console.log('lidar levels: outlines split', split, 'level parts added', added);
 }
 
 // ---------- areas ----------

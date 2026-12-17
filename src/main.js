@@ -99,6 +99,15 @@ async function boot() {
     if (b.hp && !SKIP.has(b.id)) { const m = podiumH(b); if (m > 1) { b.h = m; b.podium = 1; } else b.hidden = 1; }
     if (b.pid && SKIP.has(b.pid)) b.hidden = 1;
   }
+  // lidar roof levels (tools/lidar_levels.py): generated parts g=1 stand on b.sb (outline or a lower level) and take
+  // the outline's style, name and collisions; they go when their outline is hidden or replaced
+  { const byId = new Map(world.buildings.map((b, i) => [b.id, i]));
+    for (const b of world.buildings) {
+      if (!b.g) continue;
+      const pi = byId.get(b.pid); b.par = world.buildings[pi]; b.pbi = pi; b.sup = world.buildings[byId.get(b.sb)];
+      if (!b.par || !b.sup || b.par.hidden || b.par.c === 'houseboat' || SKIP.has(b.pid)) { b.hidden = 1; continue; }
+      (b.par.kids || (b.par.kids = [])).push(b);
+    } }
   { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; U.uLightMap.value = t; }
   const sky = createSky(scene);
   const terrain = buildTerrain(scene, world, quality);
