@@ -16,7 +16,11 @@ export function buildPiers(scene, world) {
       const y = Math.max(...pts.map(([x, z]) => top(x, z)));
       let tri; try { tri = THREE.ShapeUtils.triangulateShape(pts.map(([x, z]) => new THREE.Vector2(x, z)), []); } catch { continue; }
       for (const t of tri) for (const i of t) { pos.push(pts[i][0], y, pts[i][1]); nrm.push(0, 1, 0); col.push(C.r, C.g, C.b); }
-      for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; quad([a[0], y, a[1]], [b[0], y, b[1]], [b[0], y - 0.5, b[1]], [a[0], y - 0.5, a[1]], [0, 0, 0], Cs); }
+      // skirt: outward horizontal normal per edge (a zero normal normalizes to NaN in the shader -> solid black quads)
+      let area = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
+      const sg = area > 0 ? 1 : -1;
+      for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3) continue;
+        quad([a[0], y, a[1]], [b[0], y, b[1]], [b[0], y - 0.5, b[1]], [a[0], y - 0.5, a[1]], [sg * (b[1] - a[1]) / L, 0, -sg * (b[0] - a[0]) / L], Cs); }
       world.surfaces.push({ x0: Math.min(...pts.map((p) => p[0])), z0: Math.min(...pts.map((p) => p[1])), x1: Math.max(...pts.map((p) => p[0])), z1: Math.max(...pts.map((p) => p[1])), axis: 'x', y0: y, y1: y, name: 'dock' });
       continue;
     }
