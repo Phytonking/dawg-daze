@@ -17,7 +17,7 @@ export const FILES = [
   // Agent D: U District towers
   'udtowers.js',
   // Main session: Foster School of Business
-  'foster.js', 'henry.js', 'meany.js',
+  'foster.js', 'henry.js', 'meany.js', 'upc.js',
 ];
 export async function loadLandmarks() {
   const out = [];
