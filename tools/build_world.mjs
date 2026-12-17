@@ -1,6 +1,6 @@
 // Bake OSM + DEM into compact game data: data/world.json (+ .gz) and data/height.u16 (+ .gz).
 // Coordinates are integer decimetres in local metres (+x east, +z south, origin Red Square).
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { proj, CORE } from './config.mjs';
 
@@ -408,6 +408,8 @@ const world = {
   v: 1, origin: { lat: 47.65605, lon: -122.30965 }, core: [dm(bx0), dm(bz0), dm(bx1), dm(bz1)],
   height: { minX: H.minX, minZ: H.minZ, step: H.step, nx: H.nx, nz: H.nz, base: MIN, water: +(6.2 - H.originElev).toFixed(2) },
   campus: campus.map((r) => flat(ring(r, 2))), buildings, areas, roads, piers, named, trees, props, pois, nav: { p: navP, e: navE },
+  // UW campus tree inventory (tools/fetch_trees.mjs): [x dm, z dm, kind, height dm, tint] per tree
+  uwTrees: existsSync('data/cache/uwtrees.json') ? JSON.parse(readFileSync('data/cache/uwtrees.json')) : [],
 };
 const js = JSON.stringify(world);
 writeFileSync('data/world.json', js);
