@@ -107,7 +107,7 @@ export class NPCs {
     this.LOOK = opts.LOOKS;
     this.amb = new Ambient(scene, world, this.spatial, nav, D);
     this.groups = []; this.sceneT = 0; // chat circles and frisbee pairs
-    this.rate = 1 / 60; // game hours per real second (smoothed): 1/60 on the fast clock, 1/3600 real time, 0 frozen
+    this.rate = 1 / 60; // game hours per real second (smoothed): 1/60 on the fast clock, 1/360 campus pace, 1/3600 real time, 0 frozen
   }
   saveRapport() {
     const s = {}; for (const p of this.pool) if (p.met) s[p.id] = { r: p.rapport, m: p.met };

@@ -106,6 +106,7 @@ button { font: inherit; color: #fff; cursor: pointer; }
 #passport .st:hover { color: #fff; border-color: rgba(255,255,255,.6); }
 #passport .st.got { color: #fff; border-style: solid; border-color: var(--gold); background: rgba(183,165,122,.22); }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 15px; }
+.set-hint { font-size: 12px; opacity: .65; padding: 2px 0 6px; line-height: 1.35; }
 .seg { display: inline-flex; border-radius: 8px; overflow: hidden; border: 1.5px solid var(--edge); flex-wrap: wrap; }
 .seg button { padding: 5px 11px; background: transparent; border: 0; font-size: 13px; font-weight: 700; }
 .seg button.on { background: var(--gold); color: var(--ink); }

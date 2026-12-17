@@ -37,6 +37,8 @@ const setLoad = (f, m) => { bar.style.width = `${Math.round(f * 100)}%`; if (m) 
 const frame = () => new Promise((r) => setTimeout(r, 0));
 
 // ---------------- settings ----------------
+// game hours per real second: 'fast' 1 s = 1 game min; 'campus' 1 s = 10 game s, slow enough to watch the class rhythm
+const CLOCK_RATE = { fast: 1 / 60, campus: 1 / 360 };
 const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
 const DEFAULTS = { era: 'ps2', quality: 'auto', clock: 'fast', season: 'spring', rain: '0', people: PHONE ? '30' : '50', sens: 1, gtiles: 'off' };
 let settings = { ...DEFAULTS };
@@ -283,7 +285,7 @@ async function boot() {
     // clock
     let gameDt = 0;
     if (state === 'play' || state === 'title') {
-      if (settings.clock === 'fast') { gameDt = dt / 60; TOD.hour = (TOD.hour + gameDt) % 24; }
+      if (CLOCK_RATE[settings.clock]) { gameDt = dt * CLOCK_RATE[settings.clock]; TOD.hour = (TOD.hour + gameDt) % 24; }
       else if (settings.clock === 'real') { const h = clockReal(); gameDt = Math.max(0, h - TOD.hour) || dt / 3600; TOD.hour = h; }
     }
     game.hour = TOD.hour;
