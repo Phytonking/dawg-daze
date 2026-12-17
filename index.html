@@ -95,17 +95,20 @@
   <div id="clock"></div>
   <div id="minimap-wrap"><canvas id="minimap" width="200" height="200"></canvas><div class="mm-n">N</div></div>
   <div id="stamps"></div>
+  <div id="todo"></div>
   <div id="prompt"></div>
   <div id="toast"></div>
   <div id="waypoint"><div class="wp-arrow">▲</div><div class="wp-d"></div></div>
   <div id="osm">© OpenStreetMap contributors</div>
-  <div id="hints">WASD move · Shift sprint · Space jump · E interact · Q whistle for Dubs · F throw ball · M map · P passport · Esc menu</div>
+  <div id="hints">WASD move · Shift sprint · Space jump · E interact · Q whistle for Dubs · F throw ball · M map · P passport · J to-do · Esc menu</div>
 </div>
 
 <div id="infocard" class="panel hidden"></div>
 <div id="dialog" class="panel hidden"></div>
 <div id="mapview" class="hidden"><canvas id="bigmap"></canvas><div id="map-side" class="panel"></div><button class="close" data-close="mapview">✕</button></div>
 <div id="passport" class="panel hidden"></div>
+<div id="planner" class="panel hidden"></div>
+<div id="lecture" class="panel hidden"></div>
 <div id="settings" class="panel hidden"></div>
 <div id="custom" class="panel hidden"></div>
 <div id="pause" class="panel hidden"></div>
@@ -120,6 +123,7 @@
     <button data-k="ball">●</button>
     <button data-k="sprint">»</button>
     <button data-k="map">▦</button>
+    <button data-k="planner" aria-label="To-do list">✓</button>
     <button data-k="menu">≡</button>
   </div>
 </div>
