@@ -49,7 +49,9 @@ const PRESETS = {
   medium: { lines: { ps2: 448, ps3: 640 }, terrainNear: 380, treeRange: 600, treeDensity: 0.8, groundTex: PHONE ? 2048 : 4096 },
   high: { lines: { ps2: 480, ps3: 720 }, terrainNear: 450, treeRange: 750, treeDensity: 1.0, groundTex: PHONE ? 2048 : 4096 },
 };
-const qName = () => (settings.quality === 'auto' ? (PHONE ? 'medium' : 'high') : settings.quality);
+// 'auto' starts at medium on phones / high elsewhere and steps down a tier if the frame rate stays low (see loop)
+let autoTier = PHONE ? 'medium' : 'high';
+const qName = () => (settings.quality === 'auto' ? autoTier : settings.quality);
 const quality = { ...PRESETS[qName()] };
 // sun shadow map half-width; instanced casters (trees) further than 2.5x this from the camera skip the shadow pass
 // (covers the map's forward offset + corners + the culler's 20 m refresh step)
@@ -199,6 +201,13 @@ async function boot() {
   const groundAt = (x, z, y) => { const g = ground(x, z), s = surfaceAt(x, z); if (s === null || s < g) return g; return (y === undefined || y > s - 1.2 || s - g < 1.0) ? s : g; }; // deck within 1 m of terrain (its ends): always step on
   const solid = solidifyLandmarks(lmGroup, spatial, world, (x, z) => { const t = ground(x, z), s2 = surfaceAt(x, z); return s2 !== null && s2 > t && s2 < t + 8 ? s2 : t; }); // landmark walls block, steps/terraces are walkable
   if (location.search.includes('debug')) console.log('landmark solids', solid);
+  // preset -> live systems: terrain LOD distance and lines are read each frame / on resize; tree crowns need a new range
+  const applyQuality = () => {
+    Object.assign(quality, PRESETS[qName()]);
+    if (game.shadows) game.shadows.enabled = qName() !== 'low';
+    trees.setRange(quality.treeRange);
+    post.setEra(settings.era, quality.lines[settings.era]);
+  };
   const game = {
     world, terrain, spatial, nav, npcs, player, dubs, settings, tod: TOD, stamps: new Set(), waypoint: null, get touch() { return input.touch; },
     weekday: new Date().getDay(), season: settings.season, get rain() { return TOD.rain; }, npcRadius: 260, hour: 10.5, finals: false,
@@ -213,13 +222,14 @@ async function boot() {
     setSetting: (k, v) => {
       settings[k] = v; try { localStorage.setItem('dd.settings', JSON.stringify(settings)); } catch { /* */ }
       if (k === 'era') { post.setEra(v, quality.lines[v]); }
-      if (k === 'quality') { Object.assign(quality, PRESETS[qName()]); if (game.shadows) game.shadows.enabled = qName() !== 'low'; post.scale = 1; post.setEra(settings.era, quality.lines[settings.era]); }
+      if (k === 'quality') { if (v === 'auto') autoTier = PHONE ? 'medium' : 'high'; applyQuality(); post.scale = 1; post.setEra(settings.era, quality.lines[settings.era]); }
       if (k === 'rain') TOD.rain = +v;
       if (k === 'season') { trees.dispose(); trees = buildTrees(scene, world, spatial, quality, v, false); /* same trunks: keep the first build's colliders */ trees.culler.update(camera, true); game.shadows?.reclassify(); game.season = v; TOD.dayOfYear = { spring: 85, summer: 180, autumn: 290, winter: 350 }[v]; }
       if (k === 'people') npcs.max = Math.min(+v, npcs.crowd.max);
       if (k === 'gtiles') game.gtiles?.setEnabled(v === 'on');
     },
     toTitle: () => toTitle(),
+    get qualityTier() { return qName(); },
     onUIClose: () => { if (state === 'play') setInputEnabled(true); },
   };
   npcs.crowd.max = Math.max(npcs.crowd.max, 90); // allow raising later
@@ -278,7 +288,7 @@ async function boot() {
   }
 
   // ---------------- loop ----------------
-  let last = performance.now(), ftAvg = 16, autoT = 0;
+  let last = performance.now(), ftAvg = 16, autoT = 0, slowN = 0;
   const clockReal = () => { const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles' })); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
   function step(dt) {
     U.uTime.value += dt;
@@ -397,12 +407,22 @@ async function boot() {
   function loop(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     step(dt); render();
-    // auto quality: steer render scale from frame time
-    ftAvg += (dt * 1000 - ftAvg) * 0.05; autoT += dt;
+    // auto quality: steer render scale from frame time; hitches (tab switches, GC, loading) don't count
+    if (dt < 0.1) ftAvg += (dt * 1000 - ftAvg) * 0.05;
+    autoT += dt;
     if (settings.quality === 'auto' && autoT > 2) {
       autoT = 0;
       if (ftAvg > 22 && post.scale > 0.6) { post.scale = Math.max(0.6, post.scale - 0.1); post.resize(); }
-      else if (ftAvg < 15 && post.scale < 1) { post.scale = Math.min(1, post.scale + 0.05); post.resize(); }
+      else if (ftAvg < 18 && post.scale < 1) { post.scale = Math.min(1, post.scale + 0.05); post.resize(); } // 18: a 60 Hz frame is 16.7 ms
+      // still under ~28 fps at the lowest render scale for 6 s: the cost is geometry / shadows, not pixels, so drop a
+      // preset tier (high -> medium -> low: shorter tree and terrain detail range, low has no sun shadows). 36 ms keeps
+      // a 30 fps cap (iOS Low Power Mode) from triggering it.
+      slowN = ftAvg > 36 && post.scale <= 0.6 && autoTier !== 'low' ? slowN + 1 : 0;
+      if (slowN >= 3) {
+        slowN = 0; autoTier = autoTier === 'high' ? 'medium' : 'low'; applyQuality();
+        post.scale = 0.8; post.resize(); ftAvg = 24;
+        if (location.search.includes('debug')) console.log('auto quality ->', autoTier);
+      }
     }
     requestAnimationFrame(loop);
   }

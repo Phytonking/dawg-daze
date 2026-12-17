@@ -160,7 +160,8 @@ export function buildTrees(scene, world, spatial, quality, season = 'spring', co
   }
   scene.add(group);
   const culler = new InstanceCuller();
-  for (const ch of group.children) if (ch.isInstancedMesh) culler.add(ch, ch === trunks ? 260 : ch.name === 'petals' ? 220 : quality.treeRange || 700);
+  const crowns = group.children.filter((ch) => ch.isInstancedMesh && ch !== trunks && ch.name !== 'petals');
+  for (const ch of group.children) if (ch.isInstancedMesh) culler.add(ch, crowns.includes(ch) ? quality.treeRange || 700 : ch === trunks ? 260 : 220);
   culler.shadowR = quality.shadowCastR || 0;
   // free everything this build made on the GPU (season change rebuilds the trees)
   const dispose = () => {
@@ -168,7 +169,9 @@ export function buildTrees(scene, world, spatial, quality, season = 'spring', co
     group.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); o.material.uniforms?.map?.value?.dispose(); o.material.dispose(); o.dispose?.(); });
     culler.items.length = 0;
   };
-  return { group, count, cherry: pts.cherry, culler, dispose };
+  // crown draw distance (auto quality steps it down); applied at the next culler.update
+  const setRange = (r) => { for (const it of culler.items) if (crowns.includes(it.mesh)) it.r2 = r * r; culler.last.set(1e9, 0, 0); };
+  return { group, count, cherry: pts.cherry, culler, dispose, setRange };
 }
 
 export function buildProps(scene, world) {
