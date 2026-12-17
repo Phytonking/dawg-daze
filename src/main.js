@@ -77,6 +77,8 @@ async function boot() {
   // landmarks first so the extrusions they replace (and those outlines' parts) are skipped everywhere
   const landmarks = await loadLandmarks();
   for (const L of landmarks) { (L.replaces || []).forEach((id) => { SKIP.add(id); if (L.dropCollision) DROP.add(id); }); }
+  // optional prep(world): a landmark may correct its outline (lidar-measured walls, generated roof-level parts) before anything is built
+  for (const L of landmarks) if (L.prep) { try { L.prep(world); } catch (e) { console.warn('landmark prep failed:', L.file, e); } }
   // OSM 3D: an outline whose parts cover it is drawn as its parts; parts of landmark-replaced outlines are dropped
   // building:part handling. Parts replace the outline, but when every part floats (min_height > 1 m, i.e. OSM only
   // mapped the upper floors) the outline is kept as the ground-floor podium up to the lowest part, so nothing hovers

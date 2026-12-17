@@ -1,6 +1,7 @@
 // Landmark registry. Each module default-exports:
 //   { name: 'Suzzallo Library', replaces: ['r2955450', ...],   // OSM ids (world.buildings[].id) whose extrusion it replaces
 //     build(ctx) { ...add meshes to ctx.group...; return { tris?, calls? } } }
+//     prep(world) { ... }                                    // optional: runs before buildings are built (fix the outline, add parts)
 // Replaced buildings keep their footprint collision walls unless the module sets `dropCollision: true`.
 // ctx = { THREE, group, makeLit, U, GLSL_COMMON, ground, proj, world, spatial, building(name|id), tex, mergeGeos, rng, hash2 }
 //   ctx.ao: contact AO (src/contactao.js): addPlaza(poly, lift) for raised paving, addRing / addBox / addBlob for occluders
