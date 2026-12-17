@@ -25,6 +25,14 @@ function carGeo(len, wid, hgt, cabin) {
   return out;
 }
 
+// King County Metro bus: body + dark window band + pale roof, vertex-coloured (instance colour tints the body).
+// Shared with the live buses (src/transit.js).
+export function makeBusGeo() {
+  const parts = [[new THREE.BoxGeometry(2.55, 3.0, 12).translate(0, 1.8, 0), [1, 1, 1]], [new THREE.BoxGeometry(2.6, 1.0, 11.4).translate(0, 2.3, 0.2), [0.12, 0.13, 0.15]], [new THREE.BoxGeometry(2.5, 0.12, 11.8).translate(0, 3.34, 0), [1.6, 1.6, 1.6]], [new THREE.BoxGeometry(2.3, 0.9, 0.06).translate(0, 2.3, -6.02), [0.12, 0.13, 0.15]], [new THREE.BoxGeometry(0.3, 0.4, 0.06).translate(-1.0, 1.1, -6.02), [3, 0.3, 0.2]], [new THREE.BoxGeometry(0.3, 0.4, 0.06).translate(1.0, 1.1, -6.02), [3, 0.3, 0.2]]].map(([g, c]) => [g.toNonIndexed(), c]);
+  const pos = [], nrm = [], col = []; parts.forEach(([g, c]) => { pos.push(...g.attributes.position.array); nrm.push(...g.attributes.normal.array); for (let k = 0; k < g.attributes.position.count; k++) col.push(...c); });
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return out;
+}
+
 export function buildTraffic(scene, world, groundAt, count = 70, opts = {}) {
   const MAJOR = /^(primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential)$/;
   const segs = [];
@@ -49,10 +57,7 @@ export function buildTraffic(scene, world, groundAt, count = 70, opts = {}) {
     agents.push({ si, dir: r() < 0.5 ? 1 : -1, s: r() * segs[si].L, v: 0, vmax: opts.trail ? 4 + r() * 3 : 8 + r() * 4, bus: !opts.trail && i % 9 === 0, paint: opts.trail ? JERSEY[Math.floor(r() * JERSEY.length)] : PAINT[Math.floor(r() * PAINT.length)], x: 0, z: 0, y: 0, yaw: 0 });
   }
   const cars = new THREE.InstancedMesh(opts.trail ? bikeGeo() : carGeo(4.3, 1.8, 1.45, 0.55), makeLit({ vcol: true }), count);
-  const busGeo = (() => { // body + dark window band + pale roof, vertex-coloured (instance colour tints the body)
-    const parts = [[new THREE.BoxGeometry(2.55, 3.0, 12).translate(0, 1.8, 0), [1, 1, 1]], [new THREE.BoxGeometry(2.6, 1.0, 11.4).translate(0, 2.3, 0.2), [0.12, 0.13, 0.15]], [new THREE.BoxGeometry(2.5, 0.12, 11.8).translate(0, 3.34, 0), [1.6, 1.6, 1.6]], [new THREE.BoxGeometry(2.3, 0.9, 0.06).translate(0, 2.3, -6.02), [0.12, 0.13, 0.15]], [new THREE.BoxGeometry(0.3, 0.4, 0.06).translate(-1.0, 1.1, -6.02), [3, 0.3, 0.2]], [new THREE.BoxGeometry(0.3, 0.4, 0.06).translate(1.0, 1.1, -6.02), [3, 0.3, 0.2]]].map(([g, c]) => [g.toNonIndexed(), c]);
-    const pos = [], nrm = [], col = []; parts.forEach(([g, c]) => { pos.push(...g.attributes.position.array); nrm.push(...g.attributes.normal.array); for (let k = 0; k < g.attributes.position.count; k++) col.push(...c); });
-    const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return out; })();
+  const busGeo = makeBusGeo();
   const buses = new THREE.InstancedMesh(busGeo, makeLit({ vcol: true }), Math.ceil(count / 9) + 1);
   cars.frustumCulled = buses.frustumCulled = false; cars.name = opts.trail ? 'cyclists' : 'traffic'; buses.name = opts.trail ? 'noBuses' : 'buses';
   scene.add(cars, buses);
@@ -75,7 +80,10 @@ export function buildTraffic(scene, world, groundAt, count = 70, opts = {}) {
 
   function update(dt, player, night, npcs) {
     let ci = 0, bi = 0;
-    for (const a of agents) {
+    const hideBuses = !!opts.hideBuses?.(); // live King County Metro buses (src/transit.js) replace the simulated ones
+    for (let ai = 0; ai < agents.length; ai++) {
+      const a = agents[ai];
+      if (a.bus && hideBuses) { hlPos[ai * 3 + 1] = -1e4; continue; }
       // keep the traffic around the player: recycle vehicles that drift far away onto nearby main roads
       if (Math.hypot(a.x - player.pos.x, a.z - player.pos.z) > 450 || !a.placed) {
         for (let t = 0; t < 30; t++) { const si = majors[Math.floor(r() * majors.length)], sg = segs[si], mid = sg.pts[Math.floor(sg.pts.length / 2)];
@@ -102,7 +110,7 @@ export function buildTraffic(scene, world, groundAt, count = 70, opts = {}) {
       q.setFromAxisAngle(up, a.yaw); p.set(a.x, a.y, a.z); m.compose(p, q, sc);
       if (a.bus) { buses.setMatrixAt(bi, m); buses.setColorAt(bi, col.setHex(BUS[bi % 2])); bi++; }
       else { cars.setMatrixAt(ci, m); cars.setColorAt(ci, col.setHex(a.paint)); ci++; }
-      const k = (agents.indexOf(a)) * 3; hlPos[k] = a.x + Math.sin(a.yaw) * (a.bus ? 6.6 : 3.0); hlPos[k + 1] = a.y + 0.65; hlPos[k + 2] = a.z + Math.cos(a.yaw) * (a.bus ? 6.6 : 3.0);
+      const k = ai * 3; hlPos[k] = a.x + Math.sin(a.yaw) * (a.bus ? 6.6 : 3.0); hlPos[k + 1] = a.y + 0.65; hlPos[k + 2] = a.z + Math.cos(a.yaw) * (a.bus ? 6.6 : 3.0);
     }
     cars.count = ci; buses.count = bi;
     cars.instanceMatrix.needsUpdate = buses.instanceMatrix.needsUpdate = true;

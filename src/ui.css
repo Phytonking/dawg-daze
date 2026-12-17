@@ -284,3 +284,11 @@ button { font: inherit; color: #fff; cursor: pointer; }
   #hud:has(#mg.wide.on) #waypoint { left: calc(18px + var(--safe-l)); transform: none; text-align: left; margin-top: 46px; } /* the to-do's free spot, clear of the clue card */
   #todo { max-height: calc(36vh - 66px); overflow: hidden; }
 }
+/* bus arrivals board (src/transit.js) */
+#infocard .arrivals { margin-top: 8px; }
+#infocard .arr { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.08); font-size: 13px; }
+#infocard .arr .rt { text-align: center; padding: 2px 0; border-radius: 6px; background: #f2c230; color: #111; font-weight: 800; }
+#infocard .arr .rt.rr { background: #c8312b; color: #fff; }
+#infocard .arr .hs { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#infocard .arr .mn { text-align: right; font-weight: 700; color: var(--gold); }
+#infocard .arr .mn small { display: block; font-size: 10px; font-weight: 500; opacity: .6; color: #fff; }
