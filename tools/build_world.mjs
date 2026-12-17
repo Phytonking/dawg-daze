@@ -1,6 +1,6 @@
 // Bake OSM + DEM into compact game data: data/world.json (+ .gz) and data/height.u16 (+ .gz).
 // Coordinates are integer decimetres in local metres (+x east, +z south, origin Red Square).
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { proj, CORE } from './config.mjs';
 
@@ -97,6 +97,41 @@ const inUV = (x, z) => uvRing.length > 2 && pip(x, z, uvRing);
 
 // ---------- buildings ----------
 const AVE_X = proj(47.66, -122.31295)[0]; // University Way NE runs north-south here
+
+// ---------- USGS 3DEP lidar roofs (tools/lidar_fetch.py + tools/lidar_roofs.py -> data/cache/lidar_roofs.json) ----------
+// Absolute roof elevations (NAVD88 m, same datum as the DEM) per OSM building. Hand-built landmarks keep OSM values.
+const LIDAR = existsSync('data/cache/lidar_roofs.json') ? JSON.parse(readFileSync('data/cache/lidar_roofs.json')) : {};
+if (!Object.keys(LIDAR).length) console.warn('WARNING: data/cache/lidar_roofs.json missing: building heights fall back to OSM guesses (run tools/lidar_fetch.py + tools/lidar_roofs.py)');
+const LANDMARK_IDS = new Set();
+for (const f of readdirSync('src/landmarks')) for (const m of readFileSync('src/landmarks/' + f, 'utf8').matchAll(/['"]([wr]\d{5,})['"]/g)) LANDMARK_IDS.add(m[1]);
+const lidarStats = { flat: 0, gable: 0, hip: 0, h: 0, kept: 0, dh: [] };
+// returns { h, lr, lrh, la, lp } or null. hSrc: 'tag' (explicit OSM height), 'levels', 'guess'
+function lidarRoof(id, h, hSrc, pad, t) {
+  const L = LIDAR[id]; if (!L || L.p50 === undefined || LANDMARK_IDS.has(id)) return null;
+  if (L.cov < 0.5 || L.n < 16) return null;
+  if (num(t.start_date) >= 2021 || t.building === 'construction') return null; // flown spring 2021
+  const rel = (v) => v - H.originElev - pad;
+  const pitched = L.rf === 'gable' || L.rf === 'hip';
+  let lh;
+  // pitched: eave = median roof height in the outer ~1 m band inside the walls (else ridge minus pitch x half-width),
+  // kept between the 5th and 50th percentile of the whole roof (dormers, lower wings)
+  if (pitched) lh = Math.max(2.4, Math.min(rel(L.p50), Math.max(rel(L.p5), L.e50 !== undefined ? rel(L.e50) : rel(L.p98) - L.pt * L.md)));
+  else if (L.ml && L.ml[2] >= 0.6) lh = rel(L.ml[0]); // mostly a lower roof with a smaller tall block
+  else lh = rel(L.p75);
+  const top = rel(L.p98);
+  if (top < 2.2 || lh < 2) return null; // nothing standing there in 2021 (newer building) or ground-level structure
+  let useH = true;
+  if (hSrc === 'tag' && Math.abs(lh - h) < Math.max(5, 0.3 * h)) useH = false; // explicit OSM height agrees well enough
+  if (hSrc === 'levels' && lh < 0.5 * h && h - lh > 6) useH = false; // probably built/raised after 2021
+  const out = { h: useH ? lh : h };
+  if (pitched && top - out.h >= 1) {
+    out.lr = L.rf === 'gable' ? 'g' : 'h';
+    out.lrh = +Math.min(14, Math.max(0.6, top - out.h)).toFixed(1);
+    out.lp = +Math.min(1.4, Math.max(0.2, L.pt)).toFixed(2);
+    if (L.st > 0.35) out.la = Math.round(L.ra);
+  } else if (L.rf === 'flat') out.lr = 'f';
+  return out;
+}
 const buildings = [];
 const skipB = new Set(['roof', 'no', 'carport', 'ruins']);
 for (const e of osm.elements) {
@@ -109,6 +144,7 @@ for (const e of osm.elements) {
     const [cx, cz] = centroid(r); if (!inCore(cx, cz, 50)) continue;
     const holes = poly.holes.map((h) => ring(h, 0.5)).filter((h) => h && Math.abs(area(h)) > 20).map((h) => h.reverse());
     let h = num(t.height), levels = num(t['building:levels']);
+    const hSrc = h ? 'tag' : levels ? 'levels' : 'guess';
     const kind = t.building;
     const [qx, qz] = centroid(r);
     const isUni = onCampus(qx, qz) || kind === 'university' || t.amenity === 'university' || (t.operator || '').includes('University of Washington');
@@ -149,12 +185,19 @@ for (const e of osm.elements) {
     // level pad: median ground along the outline
     const gs = r.map((p) => ground(p[0], p[1])).sort((a, b) => a - b);
     const pad = gs[Math.floor(gs.length / 2)], gmin = gs[0];
+    const id = e.type[0] + e.id;
+    const lid = lidarRoof(id, h, hSrc, pad, t);
+    if (lid) {
+      if (Math.abs(lid.h - h) > 0.05) { lidarStats.h++; lidarStats.dh.push(lid.h - h); } else lidarStats.kept++;
+      h = lid.h; lidarStats[lid.lr === 'g' ? 'gable' : lid.lr === 'h' ? 'hip' : 'flat'] += lid.lr ? 1 : 0;
+    }
     buildings.push({
-      id: e.type[0] + e.id, n: t.name || undefined, c: cat, h: +h.toFixed(1), l: levels || undefined,
+      id, n: t.name || undefined, c: cat, h: +h.toFixed(1), l: levels || undefined,
       y: +pad.toFixed(2), y0: +gmin.toFixed(2), r: flat(r), hl: holes.length ? holes.map(flat) : undefined,
       rs: t['roof:shape'] || undefined, uc: kind === 'construction' ? 1 : undefined,
       st: t.start_date || undefined, ad: t['addr:housenumber'] ? `${t['addr:housenumber']} ${t['addr:street'] || ''}`.trim() : undefined,
       bc: t['building:colour'] || undefined, rc: t['roof:colour'] || undefined, wk: t.wikipedia || undefined,
+      lr: lid?.lr, lrh: lid?.lrh, lp: lid?.lp, la: lid?.la,
     });
   }
 }
@@ -416,4 +459,6 @@ writeFileSync('data/world.json', js);
 writeFileSync('data/world.json.gz', gzipSync(js, { level: 9 }));
 writeFileSync('data/manifest.json', JSON.stringify({ files: { 'world.json.gz': gzipSync(js, { level: 9 }).length, 'height.u16.gz': gzipSync(Buffer.from(hu.buffer), { level: 9 }).length } }));
 console.log({ buildings: buildings.length, areas: areas.length, roads: roads.length, named: named.length, trees: trees.length / 4, props: props.length / 3, pois: pois.length, navNodes: navP.length / 2, navEdges: navE.length / 2, kb: Math.round(js.length / 1024), gzkb: Math.round(gzipSync(js).length / 1024) });
+{ const d = lidarStats.dh.sort((a, b) => a - b), q = (p) => d.length ? +d[Math.floor(p * (d.length - 1))].toFixed(1) : 0;
+  console.log('lidar: heights changed', lidarStats.h, 'unchanged', lidarStats.kept, 'roofs flat/gable/hip', lidarStats.flat, lidarStats.gable, lidarStats.hip, 'dh p10/p50/p90', q(0.1), q(0.5), q(0.9), '|dh|>3m', d.filter((x) => Math.abs(x) > 3).length); }
 const cats = {}; buildings.forEach((b) => cats[b.c] = (cats[b.c] || 0) + 1); console.log(cats);
