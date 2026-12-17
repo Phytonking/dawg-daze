@@ -27,6 +27,7 @@ export const INFO = {
   'Husky Ballpark': { kicker: 'Husky baseball', text: 'Home of Washington baseball on the east side of campus near Union Bay, rebuilt and reopened in 2014.', year: '2014' },
   'Henry Art Gallery': { kicker: 'Contemporary art', text: 'Opened in 1927 as the first public art museum in Washington State, with a 1997 expansion that steps down the hill under 15th Ave NE.', year: '1927' },
   'Montlake Cut': { kicker: 'Lake Washington Ship Canal', text: 'The narrow canal dug to link Portage Bay with Union Bay and Lake Washington, opened in 1916–17. Every May the Opening Day boat parade and the Windermere Cup crew races fill it, with crowds lining the banks.', year: '1916' },
+  'George Washington Statue': { kicker: 'Lorado Taft, 1909', text: 'A bronze George Washington by the sculptor Lorado Taft, dedicated on Flag Day, June 14, 1909, during the Alaska-Yukon-Pacific Exposition. Taft designed its 24-foot (7.3 m) pedestal in 1908, but it was not funded in time for the fair; the Works Progress Administration built it in 1938. The statue stands just west of Red Square and faces west, toward the Olympic Mountains.', year: '1909 / 1938' },
   'University Village': { kicker: 'U Village', text: 'Open-air shopping centre north-east of campus, opened in 1956: shops, restaurants and a lot of brunch.', year: '1956' },
   'Union Bay Natural Area': { kicker: 'UBNA', text: 'Wetland, meadow and shoreline east of campus — a restored former landfill — run by the UW Botanic Gardens and loved by birders.', year: '' },
   'University Way Northeast': { kicker: 'The Ave', text: 'The U District\'s main street: cheap eats from every corner of the world, bubble tea, bookshops, the University Book Store (since 1900), street musicians and late-night pizza. North of NE 45th the apartment towers have grown up around the U District light-rail station.', year: '' },
@@ -65,7 +66,7 @@ const PASS = [
   ['Hec Ed Pavilion', 47.65240, -122.30200, 45], ['Husky Ballpark', 47.65480, -122.29860, 45], ['University Village', 47.66270, -122.29890, 70],
   ['Montlake Cut', 47.64760, -122.30440, 60], ['Greek Row', 47.66380, -122.30920, 60], ['UW Medical Center', 47.64940, -122.30760, 50],
   ['Rainier Vista', 47.65229, -122.30646, 35], ['E1 Parking Lot', 47.65590, -122.29880, 80], ['Union Bay Natural Area', 47.65740, -122.29400, 70],
-  ['Henry Art Gallery', 47.65660, -122.31190, 25], ['Montlake Bridge', 47.64760, -122.30410, 30], ['University Bridge', 47.65230, -122.32030, 35], ['Trailside', 47.66413, -122.30206, 50], ['Odegaard Library', 47.65644, -122.31041, 25], ['Kane Hall', 47.65656, -122.30915, 25],
+  ['Henry Art Gallery', 47.65660, -122.31190, 25], ['Montlake Bridge', 47.64760, -122.30410, 30], ['University Bridge', 47.65230, -122.32030, 35], ['Trailside', 47.66413, -122.30206, 50], ['Odegaard Library', 47.65644, -122.31041, 25], ['Kane Hall', 47.65656, -122.30915, 25], ['George Washington Statue', 47.6560625, -122.3111513, 14],
 ];
 export const PASSPORT = PASS.map(([n, la, lo, r]) => { const [x, z] = proj(la, lo); return { n, x, z, r }; });
 
