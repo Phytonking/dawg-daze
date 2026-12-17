@@ -66,6 +66,7 @@ export class UI {
     const k = W / view;
     const dot = (x, z, col, r = 3) => { c.fillStyle = col; c.beginPath(); c.arc((x - g.player.pos.x) * k, (z - g.player.pos.z) * k, r, 0, 7); c.fill(); };
     for (const a of g.npcs.agents) if (!a.hidden) dot(a.x, a.z, a.following ? '#b7a57a' : 'rgba(255,255,255,0.75)', 2);
+    g.transit?.mapDots(dot);
     dot(g.dubs.x, g.dubs.z, '#d7e64a', 4);
     if (g.waypoint) dot(g.waypoint.x, g.waypoint.z, '#ff5a7a', 5);
     // player arrow in world orientation
@@ -78,6 +79,7 @@ export class UI {
 
   // ---------- info card ----------
   showBuilding(bi) {
+    this.boardOpen = false; this.g.transit?.closeBoard();
     const g = this.g, b = g.world.buildings[bi];
     const name = b.n || ID_INFO[b.id] || g.addressName(b) || catLabel(b.c);
     const inf = b.n ? infoFor(b.n) : (ID_INFO[b.id] ? infoFor(ID_INFO[b.id]) : null);
@@ -96,6 +98,7 @@ export class UI {
     el.querySelector('[data-close]').onclick = () => this.closeAll();
   }
   showInfo(title, inf) {
+    this.boardOpen = false; this.g.transit?.closeBoard();
     const el = $('#infocard');
     el.innerHTML = `<button class="close" data-close>✕</button><div class="kick">${esc(inf.kicker || '')}</div><h2>${esc(title)}</h2>${inf.year ? `<div class="facts"><b>Since</b><span>${esc(inf.year)}</span></div>` : ''}<p>${esc(inf.text)}</p>`;
     el.classList.remove('hidden'); this.open = 'info'; el.querySelector('[data-close]').onclick = () => this.closeAll();
@@ -138,6 +141,7 @@ export class UI {
     if (this.open === 'lecture') this.g.acts?.close();
     for (const id of ['#infocard', '#dialog', '#mapview', '#passport', '#settings', '#custom', '#pause', '#planner', '#lecture']) $(id).classList.add('hidden');
     if (this.talking) { this.talking.talking = false; this.talking.pose = 0; this.talking = null; }
+    if (this.boardOpen) { this.boardOpen = false; this.g.transit?.closeBoard(); }
     const was = this.open; this.open = null; this.g.onUIClose?.(was);
   }
   get modal() { return this.open && this.open !== 'info'; }
@@ -167,8 +171,9 @@ export class UI {
       <div class="set-row"><span>Seattle drizzle</span>${seg('rain', ['0', '1'], ['Off', 'On'])}</div>
       <div class="set-row"><span>People</span>${seg('people', ['20', '50', '90'], ['Few', 'Some', 'Lots'])}</div>
       ${g.gtiles ? g.gtiles.settingsHTML(seg) : ''}
+      ${g.transit ? g.transit.settingsHTML(seg) : ''}
       <div class="set-row"><span>Look sensitivity</span><input type="range" min="0.4" max="2" step="0.1" value="${s.sens}" id="sensr"></div>
-      <p style="font-size:12px;opacity:.6">Season and people changes rebuild trees/crowds. Map data © OpenStreetMap contributors (ODbL). Elevation: AWS Terrain Tiles (USGS 3DEP). Building heights and roofs: USGS 3DEP lidar (WA King County 2021). Campus tree inventory: University of Washington Facilities, Business Innovation &amp; Technology (BIT), used for educational purposes. Unofficial fan project.</p>
+      <p style="font-size:12px;opacity:.6">Season and people changes rebuild trees/crowds. Map data © OpenStreetMap contributors (ODbL). Elevation: AWS Terrain Tiles (USGS 3DEP). Building heights and roofs: USGS 3DEP lidar (WA King County 2021). Campus tree inventory: University of Washington Facilities, Business Innovation &amp; Technology (BIT), used for educational purposes. Transit data: King County Metro via OneBusAway. Unofficial fan project.</p>
       ${back ? '<button class="btn" id="setback">Back</button>' : ''}`;
     el.classList.remove('hidden'); this.open = 'settings';
     el.querySelector('[data-close]').onclick = () => (back ? back() : this.closeAll());
@@ -177,6 +182,7 @@ export class UI {
     el.querySelector('#todr').oninput = (e) => { g.tod.hour = +e.target.value; el.querySelector('#todv').textContent = fmtHour(g.tod.hour); };
     el.querySelector('#sensr').oninput = (e) => g.setSetting('sens', +e.target.value);
     g.gtiles?.bindSettings(el, () => this.showSettings(back));
+    g.transit?.bindSettings(el, () => this.showSettings(back));
   }
 
   // ---------- customize ----------

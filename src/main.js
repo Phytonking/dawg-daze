@@ -29,6 +29,7 @@ import { buildContactAO } from './contactao.js';
 import { buildGables } from './gables.js';
 import { solidifyLandmarks } from './landsolid.js';
 import { GTiles } from './gtiles.js';
+import { Transit } from './transit.js';
 
 const params = new URLSearchParams(location.search);
 const SNAP = params.has('snap');
@@ -40,7 +41,7 @@ const frame = () => new Promise((r) => setTimeout(r, 0));
 // game hours per real second: 'fast' 1 s = 1 game min; 'campus' 1 s = 10 game s, slow enough to watch the class rhythm
 const CLOCK_RATE = { fast: 1 / 60, campus: 1 / 360 };
 const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
-const DEFAULTS = { era: 'ps2', quality: 'auto', clock: 'fast', season: 'spring', rain: '0', people: PHONE ? '30' : '50', sens: 1, gtiles: 'off' };
+const DEFAULTS = { era: 'ps2', quality: 'auto', clock: 'fast', season: 'spring', rain: '0', people: PHONE ? '30' : '50', sens: 1, gtiles: 'off', transit: 'live' };
 let settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('dd.settings') || '{}')); } catch { /* */ }
 for (const k of ['era', 'season', 'rain', 'hour']) if (params.has(k) && k !== 'hour') settings[k] = params.get(k);
@@ -227,6 +228,7 @@ async function boot() {
       if (k === 'season') { trees.dispose(); trees = buildTrees(scene, world, spatial, quality, v, false); /* same trunks: keep the first build's colliders */ trees.culler.update(camera, true); game.shadows?.reclassify(); game.season = v; TOD.dayOfYear = { spring: 85, summer: 180, autumn: 290, winter: 350 }[v]; }
       if (k === 'people') npcs.max = Math.min(+v, npcs.crowd.max);
       if (k === 'gtiles') game.gtiles?.setEnabled(v === 'on');
+      if (k === 'transit') game.transit?.setEnabled(v !== 'sim');
     },
     toTitle: () => toTitle(),
     get qualityTier() { return qName(); },
@@ -236,7 +238,9 @@ async function boot() {
   TOD.dayOfYear = { spring: 85, summer: 180, autumn: 290, winter: 350 }[settings.season] || 85;
   TOD.rain = +settings.rain; U.uWet.value = TOD.rain > 0.2 ? 1 : 0; // start already wet when loading into drizzle
   TOD.hour = params.has('hour') ? +params.get('hour') : 10.5;
-  const traffic = buildTraffic(scene, world, groundAt, PHONE ? 48 : 70);
+  const traffic = buildTraffic(scene, world, groundAt, PHONE ? 48 : 70, { hideBuses: () => game.transit?.live });
+  // live King County Metro buses + bus stops with arrivals boards (src/transit.js); snapshots stay simulated unless ?transit
+  const transit = game.transit = new Transit({ scene, world, groundAt, game, phone: PHONE, autostart: !SNAP || params.has('transit') });
   const cyclists = buildTraffic(scene, world, groundAt, PHONE ? 12 : 16, { trail: true });
   const ui = new UI(game);
   game.ui = ui;
@@ -269,6 +273,7 @@ async function boot() {
     const a = npcs.nearestTo(p.x, p.z, 2.8);
     if (a) { setInputEnabled(false); document.exitPointerLock?.(); ui.talk(a); acts.emit('talk'); return; }
     if (acts.mg.interact()) return;
+    if (transit.interact(p.x, p.z)) return;
     const nb = spatial.nearestBuilding(p.x, p.z, 7);
     if (nb) { const hall = acts.hallNear(nb.bi); if (hall && acts.startLecture(hall)) { setInputEnabled(false); document.exitPointerLock?.(); return; } ui.showBuilding(nb.bi); return; }
     const pl = spatial.placeAt(p.x, p.z);
@@ -281,6 +286,7 @@ async function boot() {
     if (Math.hypot(dubs.x - p.x, dubs.z - p.z) < 2.6) return 'Pet Dubs';
     const a = npcs.nearestTo(p.x, p.z, 2.8); if (a) return `Talk to ${a.p.name.split(' ')[0]}`;
     const mg = acts.mg.prompt(); if (mg) return mg;
+    const bs = transit.promptFor(p.x, p.z); if (bs) return bs;
     const nb = spatial.nearestBuilding(p.x, p.z, 7);
     if (nb) { const hall = acts.hallNear(nb.bi); if (hall) return acts.promptFor(hall); const b = world.buildings[nb.bi]; return `Info: ${b.n || (b.ad ? b.ad : 'building')}`; }
     const pl = spatial.placeAt(p.x, p.z); if (pl && infoFor(pl.n)) return `About ${pl.n}`;
@@ -327,6 +333,7 @@ async function boot() {
     npcs.update(dt, TOD.hour, gameDt, player, game);
     dubs.update(dt, player, npcs, TOD.hour, game);
     traffic.update(dt, player, U.uNight.value, npcs.agents);
+    transit.update(dt, player, npcs.agents);
     player.setWet(TOD.rain > 0.2);
     cyclists.update(dt, player, U.uNight.value, npcs.agents);
     ducks.update(dt, Math.hypot(dubs.x - fx, dubs.z - fz) < 20);
@@ -431,7 +438,7 @@ async function boot() {
 
   // ---------------- debug handles ----------------
   window.dd = {
-    THREE, scene, camera, renderer, world, player, npcs, dubs, spatial, nav, post, TOD, U, game, ui,
+    THREE, scene, camera, renderer, world, player, npcs, dubs, spatial, nav, post, TOD, U, game, ui, transit,
     goto(x, z, yaw = player.yaw) { player.place(x, z, yaw); },
     latlon(la, lo, yaw) { const [x, z] = proj(la, lo); player.place(x, z, yaw); },
     setHour(h) { TOD.hour = h; },

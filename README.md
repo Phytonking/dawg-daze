@@ -73,11 +73,16 @@ Phones on the same Wi-Fi can open `http://<your-computer's-LAN-IP>:5173`.
 - `npm run rebake` re-runs the bake from cached OSM/DEM; `npm run bake` refetches everything.
 - `node tools/snap.mjs --x 0 --z 0 --yaw 1.57 --hour 11 --out labs/s.png` — snapshot any viewpoint.
 - `node tools/check.mjs` — headless boot + play check (fails on console errors).
+- `node tools/build_stops.mjs` → `data/stops.json`: OSM bus stops in the walkable area with their King County Metro
+  stop ids (press E at a stop for live arrivals; live buses replace the simulated ones while the feed answers).
 
 ## Credits and licences
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. The baked
   `data/world.json.gz` is a derivative database and is also ODbL.
+- Transit data: King County Metro via [OneBusAway](https://onebusaway.org) (Puget Sound REST API): live bus
+  positions and stop arrivals. The key is `OBA_KEY` in `src/transit.js` (`TEST` is OneBusAway's development key;
+  request a production key from oba_api_key@soundtransit.org). Players can paste their own in Settings.
 - Elevation: AWS Terrain Tiles / Mapzen (USGS 3DEP, public domain).
 - Building heights and roof shapes: USGS 3D Elevation Program lidar, WA King County 2021 (public domain), via the
   USGS/AWS public Entwine point tiles.
