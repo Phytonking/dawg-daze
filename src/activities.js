@@ -84,6 +84,127 @@ export const COURSES = [
     ['What do students call Suzzallo\'s Graduate Reading Room?', ['The Harry Potter room', 'The Cathedral', 'The Quiet Hall', 'The Stacks'], 0],
     ['What is the name of UW\'s live husky mascot?', ['Dubs', 'Harry', 'Spike', 'Sundodger'], 0],
   ] },
+  { code: 'CHEM 142', title: 'General Chemistry', hall: 'Bagley Hall', prof: 'Dr. Feldmann', intro: 'Today: atoms, moles and reactions. Goggles on in lab, please.', qs: [
+    ['What is the chemical formula for water?', ['H₂O', 'H₂O₂', 'HO₂', 'CO₂'], 0],
+    ['What is the atomic number of carbon?', ['6', '12', '8', '14'], 0],
+    ['Avogadro\'s number is about…', ['6.022 × 10²³', '3.0 × 10⁸', '9.81', '1.6 × 10⁻¹⁹'], 0],
+    ['A solution with a pH of 3 is…', ['Acidic', 'Basic', 'Neutral', 'Pure water'], 0],
+    ['What charge does an electron carry?', ['Negative', 'Positive', 'No charge', 'It depends on the atom'], 0],
+    ['Which of these is a noble gas?', ['Neon', 'Nitrogen', 'Sodium', 'Chlorine'], 0],
+    ['In 2H₂ + O₂ → 2H₂O, how many moles of water form from 2 moles of H₂ (with enough O₂)?', ['2', '1', '4', '3'], 0],
+    ['Table salt is…', ['Sodium chloride', 'Potassium chloride', 'Calcium carbonate', 'Sodium bicarbonate'], 0],
+    ['In an ionic bond, electrons are…', ['Transferred from one atom to another', 'Shared equally', 'Destroyed', 'Turned into protons'], 0],
+  ] },
+  { code: 'CSE 143', title: 'Computer Programming II', hall: 'Bill & Melinda Gates Center', prof: 'Prof. Raman', intro: 'Today: stacks, queues, recursion and Big-O. Section is where the magic happens.', qs: [
+    ['Which data structure is last-in, first-out (LIFO)?', ['Stack', 'Queue', 'Set', 'Map'], 0],
+    ['Which data structure is first-in, first-out (FIFO)?', ['Queue', 'Stack', 'Set', 'Binary tree'], 0],
+    ['Binary search on a sorted array of n elements takes…', ['O(log n)', 'O(n)', 'O(n²)', 'O(n log n)'], 0],
+    ['Every correct recursive method needs a…', ['Base case', 'Static field', 'For loop', 'Return type of int'], 0],
+    ['What does size() return for a new, empty ArrayList?', ['0', '1', 'null', '-1'], 0],
+    ['Which Java collection type does not allow duplicate elements?', ['Set', 'List', 'Queue', 'Stack'], 0],
+    ['On average, looking up a key in a HashMap takes…', ['O(1)', 'O(n)', 'O(n²)', 'O(n log n)'], 0],
+    ['In a binary search tree, values in a node\'s left subtree are…', ['Smaller than the node', 'Larger than the node', 'Equal to the node', 'In random order'], 0],
+    ['Each node in a singly linked list stores its data and…', ['A reference to the next node', 'Its index', 'The list\'s size', 'A copy of the whole list'], 0],
+  ] },
+  { code: 'CSE 311', title: 'Foundations of Computing I', hall: 'Paul G. Allen Center', prof: 'Prof. Whitfield', intro: 'Today: logic, proofs and sets. Every claim needs a reason.', qs: [
+    ['The implication p → q is false only when…', ['p is true and q is false', 'p is false and q is true', 'Both are false', 'Both are true'], 0],
+    ['What is the contrapositive of p → q?', ['¬q → ¬p', 'q → p', '¬p → ¬q', 'p ∧ ¬q'], 0],
+    ['By De Morgan\'s law, ¬(p ∧ q) is equivalent to…', ['¬p ∨ ¬q', '¬p ∧ ¬q', 'p ∨ q', 'p ∧ q'], 0],
+    ['How many rows does a truth table with 3 variables have?', ['8', '6', '3', '9'], 0],
+    ['A proof with a base case and an inductive step uses…', ['Mathematical induction', 'Proof by contradiction', 'Counterexample', 'Proof by cases'], 0],
+    ['How many subsets does a set with 4 elements have?', ['16', '8', '4', '24'], 0],
+    ['What is 17 mod 5?', ['2', '3', '5', '12'], 0],
+    ['The negation of ∀x P(x) is…', ['∃x ¬P(x)', '∀x ¬P(x)', '∃x P(x)', '¬∃x ¬P(x)'], 0],
+    ['The empty set is a subset of…', ['Every set', 'Only itself', 'No set', 'Only infinite sets'], 0],
+  ] },
+  { code: 'HSTAA 101', title: 'Survey of American History', hall: 'Smith Hall', prof: 'Dr. Abernathy', intro: 'Today: from the Revolution to the twentieth century, with a stop in Washington State.', qs: [
+    ['In what year was the Declaration of Independence adopted?', ['1776', '1787', '1789', '1812'], 0],
+    ['Who was the first President of the United States?', ['George Washington', 'John Adams', 'Thomas Jefferson', 'Benjamin Franklin'], 0],
+    ['The first ten amendments to the U.S. Constitution are called…', ['The Bill of Rights', 'The Articles of Confederation', 'The Federalist Papers', 'The Emancipation Proclamation'], 0],
+    ['Which president issued the Emancipation Proclamation?', ['Abraham Lincoln', 'Andrew Johnson', 'Ulysses S. Grant', 'James Buchanan'], 0],
+    ['The United States made the Louisiana Purchase in 1803 from…', ['France', 'Spain', 'Britain', 'Mexico'], 0],
+    ['Lewis and Clark\'s expedition reached which ocean?', ['The Pacific', 'The Atlantic', 'The Arctic', 'The Indian'], 0],
+    ['In what year did Washington become a state?', ['1889', '1859', '1912', '1848'], 0],
+    ['The 19th Amendment (1920) guaranteed…', ['Women\'s right to vote', 'The abolition of slavery', 'Prohibition of alcohol', 'A federal income tax'], 0],
+    ['The stock market crash that began the Great Depression happened in…', ['1929', '1919', '1939', '1907'], 0],
+  ] },
+  { code: 'A A 101', title: 'Air and Space Vehicles', hall: 'Guggenheim Hall', prof: 'Prof. Tanaka', intro: 'Today: how things fly, from the Wright Flyer to the Moon.', qs: [
+    ['The four forces on an airplane in flight are lift, weight, thrust and…', ['Drag', 'Torque', 'Momentum', 'Buoyancy'], 0],
+    ['In what year did the Wright brothers make their first powered flight?', ['1903', '1883', '1914', '1927'], 0],
+    ['Where did the Wright brothers make that first flight?', ['Kitty Hawk, North Carolina', 'Dayton, Ohio', 'Seattle, Washington', 'Paris, France'], 0],
+    ['Which part of an airplane produces most of its lift?', ['The wings', 'The rudder', 'The landing gear', 'The cockpit'], 0],
+    ['Flying at Mach 1 means flying at…', ['The speed of sound', 'The speed of light', '1,000 km/h exactly', 'Twice the speed of sound'], 0],
+    ['Who was the first person to walk on the Moon?', ['Neil Armstrong', 'Buzz Aldrin', 'Yuri Gagarin', 'John Glenn'], 0],
+    ['An airplane\'s ailerons mainly control…', ['Roll', 'Yaw', 'Engine thrust', 'Landing gear'], 0],
+    ['An airplane\'s rudder mainly controls…', ['Yaw', 'Roll', 'Engine thrust', 'Cabin pressure'], 0],
+    ['A rocket pushes exhaust backward and is pushed forward. Which of Newton\'s laws is that?', ['The third law', 'The first law', 'The law of universal gravitation', 'The law of cooling'], 0],
+  ] },
+  { code: 'INFO 200', title: 'Intellectual Foundations of Informatics', hall: 'Mary Gates Hall', prof: 'Dr. Mbeki', intro: 'Today: information, people and technology. And how not to get phished.', qs: [
+    ['How many bits are in a byte?', ['8', '4', '16', '10'], 0],
+    ['What does URL stand for?', ['Uniform Resource Locator', 'Universal Routing Link', 'Unified Resource List', 'User Request Line'], 0],
+    ['HTML is mainly used to…', ['Structure the content of web pages', 'Run databases', 'Encrypt passwords', 'Compress images'], 0],
+    ['Metadata is…', ['Data about data', 'Deleted data', 'Encrypted data', 'Very large data'], 0],
+    ['"Phishing" means…', ['Tricking people into giving up information with fake messages', 'A fast type of internet connection', 'A search ranking algorithm', 'Backing up files to the cloud'], 0],
+    ['In a relational database, data is stored in…', ['Tables', 'Slides', 'Folders of images', 'Chat threads'], 0],
+    ['What does HTTPS add to HTTP?', ['Encryption', 'Faster downloads', 'Video support', 'Email'], 0],
+    ['A search for cats AND dogs returns results containing…', ['Both words', 'Either word', 'Neither word', 'Only the first word'], 0],
+    ['Which makes the strongest password habit?', ['A long, unique password for each site', 'One short password everywhere', 'Your pet\'s name', 'Your birthday'], 0],
+  ] },
+  { code: 'ESS 101', title: 'Introduction to Geology', hall: 'Johnson Hall', prof: 'Dr. Halvorsen', intro: 'Today: rocks, plates and the volcano on the horizon.', qs: [
+    ['Rock that forms when magma or lava cools is…', ['Igneous', 'Sedimentary', 'Metamorphic', 'Fossilized'], 0],
+    ['Rock changed by heat and pressure without melting is…', ['Metamorphic', 'Igneous', 'Sedimentary', 'Volcanic glass'], 0],
+    ['Mount Rainier is a…', ['Stratovolcano', 'Shield volcano', 'Cinder cone', 'Mesa'], 0],
+    ['Where two plates slide past each other is a…', ['Transform boundary', 'Divergent boundary', 'Convergent boundary', 'Hot spot'], 0],
+    ['The Juan de Fuca plate sinks beneath North America at the…', ['Cascadia subduction zone', 'San Andreas Fault', 'Mid-Atlantic Ridge', 'Yellowstone hot spot'], 0],
+    ['What is Earth\'s outermost solid layer called?', ['The crust', 'The mantle', 'The outer core', 'The inner core'], 0],
+    ['Which mineral is hardest on the Mohs scale?', ['Diamond', 'Quartz', 'Talc', 'Gypsum'], 0],
+    ['About how old is Earth?', ['4.5 billion years', '6,000 years', '450 million years', '45 billion years'], 0],
+    ['The deep troughs of Puget Sound were carved mainly by…', ['Glaciers', 'A meteor impact', 'Wind', 'Volcanic eruptions'], 0],
+  ] },
+  { code: 'ART H 201', title: 'Survey of Western Art', hall: 'Art Building', prof: 'Prof. Delacroix-Hale', intro: 'Lights down, slides up. Today: from the Parthenon to Picasso.', qs: [
+    ['Who painted the Mona Lisa?', ['Leonardo da Vinci', 'Michelangelo', 'Raphael', 'Botticelli'], 0],
+    ['Who painted the ceiling of the Sistine Chapel?', ['Michelangelo', 'Leonardo da Vinci', 'Raphael', 'Caravaggio'], 0],
+    ['The Parthenon in Athens was dedicated to…', ['Athena', 'Zeus', 'Apollo', 'Poseidon'], 0],
+    ['Fresco is painting on…', ['Wet plaster', 'Canvas', 'Wood panels', 'Glass'], 0],
+    ['Who painted The Starry Night?', ['Vincent van Gogh', 'Claude Monet', 'Paul Cézanne', 'Paul Gauguin'], 0],
+    ['Impressionism began in which country?', ['France', 'Italy', 'Spain', 'Germany'], 0],
+    ['Pablo Picasso and Georges Braque developed…', ['Cubism', 'Surrealism', 'Impressionism', 'Pop Art'], 0],
+    ['Who painted Girl with a Pearl Earring?', ['Johannes Vermeer', 'Rembrandt', 'Peter Paul Rubens', 'Jan van Eyck'], 0],
+    ['Which classical column order has the plainest capitals?', ['Doric', 'Ionic', 'Corinthian', 'Composite'], 0],
+  ] },
+  { code: 'ENGL 225', title: 'Shakespeare', hall: 'Padelford Hall', prof: 'Dr. Ashcombe', intro: 'All the world\'s a stage, and this lecture hall is part of it. Today: the plays.', qs: [
+    ['"To be, or not to be" is spoken in…', ['Hamlet', 'Macbeth', 'King Lear', 'Othello'], 0],
+    ['Romeo and Juliet is set in…', ['Verona', 'Venice', 'Rome', 'Athens'], 0],
+    ['Which play opens with three witches?', ['Macbeth', 'Hamlet', 'The Tempest', 'Twelfth Night'], 0],
+    ['Iago is the villain of…', ['Othello', 'Hamlet', 'Much Ado About Nothing', 'Julius Caesar'], 0],
+    ['Prospero is the central character of…', ['The Tempest', 'King Lear', 'Macbeth', 'Richard III'], 0],
+    ['"Et tu, Brute?" comes from…', ['Julius Caesar', 'Antony and Cleopatra', 'Coriolanus', 'Titus Andronicus'], 0],
+    ['How many lines are in a Shakespearean sonnet?', ['14', '12', '10', '16'], 0],
+    ['Shakespeare wrote most of his verse in iambic…', ['Pentameter', 'Tetrameter', 'Hexameter', 'Trimeter'], 0],
+    ['Shakespeare\'s company performed at which London theatre?', ['The Globe', 'The Old Vic', 'The Palladium', 'The Lyceum'], 0],
+  ] },
+  { code: 'MUSIC 120', title: 'Survey of Music', hall: 'Music Building', prof: 'Prof. Ortega', intro: 'Today: listening like a musician, from Bach to Seattle\'s own.', qs: [
+    ['How many lines are on a musical staff?', ['5', '4', '6', '7'], 0],
+    ['How many keys does a standard piano have?', ['88', '76', '96', '64'], 0],
+    ['Tempo describes a piece\'s…', ['Speed', 'Loudness', 'Key', 'Instruments'], 0],
+    ['The marking "forte" means play…', ['Loudly', 'Softly', 'Slowly', 'Smoothly'], 0],
+    ['In 4/4 time, a quarter note gets how many beats?', ['1', '2', '4', '½'], 0],
+    ['The trumpet belongs to which instrument family?', ['Brass', 'Woodwind', 'Strings', 'Percussion'], 0],
+    ['Who composed The Magic Flute?', ['Wolfgang Amadeus Mozart', 'Ludwig van Beethoven', 'Johann Sebastian Bach', 'Giuseppe Verdi'], 0],
+    ['Johann Sebastian Bach belongs to which era?', ['Baroque', 'Romantic', 'Classical', 'Modern'], 0],
+    ['Which Seattle-born guitarist recorded "Purple Haze"?', ['Jimi Hendrix', 'Kurt Cobain', 'Chris Cornell', 'Eddie Vedder'], 0],
+  ] },
+  { code: 'PHYS 121', title: 'Mechanics', hall: 'Physics/Astronomy Auditorium', prof: 'Dr. Kowalczyk', intro: 'Today: forces, motion and energy. Watch the pendulum. Don\'t flinch.', qs: [
+    ['Newton\'s second law says that…', ['F = ma', 'E = mc²', 'V = IR', 'PV = nRT'], 0],
+    ['The SI unit of force is the…', ['Newton', 'Joule', 'Watt', 'Pascal'], 0],
+    ['The SI unit of energy is the…', ['Joule', 'Newton', 'Watt', 'Ampere'], 0],
+    ['Near Earth\'s surface, gravity accelerates falling objects at about…', ['9.8 m/s²', '1.6 m/s²', '98 m/s²', '3.0 × 10⁸ m/s²'], 0],
+    ['Ignoring air resistance, a heavy ball and a light ball dropped together…', ['Land at the same time', 'The heavy one lands first', 'The light one lands first', 'Neither ever lands'], 0],
+    ['Kinetic energy equals…', ['½mv²', 'mgh', 'mv', 'ma'], 0],
+    ['Momentum equals…', ['Mass × velocity', 'Mass × acceleration', 'Force × distance', 'Force ÷ area'], 0],
+    ['Velocity differs from speed because velocity also has a…', ['Direction', 'Mass', 'Temperature', 'Color'], 0],
+    ['An object keeps moving at constant velocity unless a net force acts on it. This is Newton\'s…', ['First law', 'Second law', 'Third law', 'Law of gravitation'], 0],
+  ] },
 ];
 
 const CLASSMATES = ['Maya', 'Jun', 'Priya', 'Kai', 'Sofia', 'Omar', 'Hana', 'Diego', 'Zoe', 'Arjun', 'Nora', 'Theo', 'Ivy', 'Malik', 'Yuna', 'Ravi'];
@@ -174,10 +295,25 @@ export class Activities {
       <div class="pl-list">${ts.map((t, i) => `<button class="pl ${t.have >= t.n ? 'ok' : ''}" data-i="${i}"><i>${t.have >= t.n ? '✔' : '○'}</i><span>${esc(t.text)}</span><em>${t.have >= t.n ? 'Done' : t.n > 1 ? `${t.have}/${t.n}` : 'Go ›'}</em></button>`).join('')}</div>
       <div class="pl-stats"><div><b>${this.hp}</b><small>Husky Points</small></div><div><b>${this.gpaText}</b><small>GPA · ${this.gpa.n} lecture${this.gpa.n === 1 ? '' : 's'}</small></div></div>
       ${log.length ? `<div class="kick" style="margin-top:12px">Recent lectures</div><div class="pl-log">${log.map((l) => `<div><span>${esc(l.code)}</span><span>${l.c}/${PER_LECTURE}</span><b>${l.gp.toFixed(1)}</b></div>`).join('')}</div>` : ''}
-      <div class="kick" style="margin-top:12px">Lecture halls</div><p style="font-size:13px">${COURSES.filter((c) => this.halls[c.hall]).map((c) => `<b>${esc(c.code)}</b> ${esc(c.hall)}`).join(' · ')}</p>`;
+      ${this.scheduleHTML()}`;
     el.classList.remove('hidden'); g.ui.open = 'planner';
     el.querySelector('[data-close]').onclick = () => g.ui.closeAll();
     el.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { const t = ts[+b.dataset.i]; if (t.have >= t.n) return; const w = this.target(t); if (!w) return; g.waypoint = w; g.ui.closeAll(); g.ui.toast(`Waypoint: ${w.name}`); });
+    el.querySelectorAll('[data-hall]').forEach((b) => b.onclick = () => { const h = this.halls[b.dataset.hall]; if (!h) return; g.waypoint = { x: h.x, z: h.z, name: b.dataset.hall }; g.ui.closeAll(); g.ui.toast(`Waypoint: ${b.dataset.hall}`); });
+  }
+  // which course meets in each hall during a given hour (halls with several courses rotate hourly)
+  schedule(hour) {
+    const out = [];
+    for (const hall of Object.keys(this.halls)) { const cs = COURSES.filter((c) => c.hall === hall); if (cs.length) out.push({ hall, c: cs[Math.floor(hour) % cs.length] }); }
+    return out.sort((a, b) => a.c.code.localeCompare(b.c.code));
+  }
+  scheduleHTML() {
+    const h = Math.floor(this.g.hour), fmt = (x) => { x = ((x % 24) + 24) % 24; return `${x % 12 || 12}${x < 12 ? 'am' : 'pm'}`; };
+    const now = this.schedule(h), next = this.schedule(h + 1);
+    return `<div class="kick" style="margin-top:12px">Lectures now · ${fmt(h)}–${fmt(h + 1)} · tap for a waypoint</div><div class="pl-sched">${now.map((s) => {
+      const n = next.find((q) => q.hall === s.hall), nx = n && n.c !== s.c ? n.c.code : null;
+      return `<button data-hall="${esc(s.hall)}"><b>${esc(s.c.code)}</b><span>${esc(s.hall)}</span>${nx ? `<em>next: ${esc(nx)}</em>` : ''}</button>`;
+    }).join('')}</div>`;
   }
 
   // ---------- lectures ----------
@@ -186,7 +322,7 @@ export class Activities {
     const cs = COURSES.filter((c) => c.hall === hall); if (!cs.length) return null;
     const want = this.day.tasks.find((t) => t.k === 'course' && t.have < t.n && cs.some((c) => c.code === t.code));
     if (want) return cs.find((c) => c.code === want.code);
-    return cs[Math.floor(this.g.hour) % cs.length]; // halls with two courses alternate by the hour
+    return cs[Math.floor(this.g.hour) % cs.length]; // halls with two courses alternate by the hour (see schedule())
   }
   promptFor(hall) { const c = this.courseAt(hall); return c ? `Sit in on ${c.code} · ${hall}` : null; }
   startLecture(hall) {
