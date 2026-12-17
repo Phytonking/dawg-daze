@@ -135,7 +135,7 @@ void main(){
   // ambient occlusion at the foot of walls
   c *= 0.72 + 0.28 * smoothstep(0.0, 2.5, v + 0.3);
   c *= 1.0 - 0.15 * uWet;
-  c = sunShadow(c, vW, facetLit(vW));
+  c = sunShadow(c, vW, smoothstep(-0.08, 0.28, dot(normalize(vN), uSunDir))); // interpolated normal: curved walls shade smoothly
   c = applyFog(c, vW);
   float ff = fogAmount(vW);
   c += emit * vec3(1.0, 0.8, 0.52) * mix(0.62, 0.72, shop) * (0.55 + 0.45 * ihash(vec2(floor(u / 1.3), fi + seed * 5.0))) * (1.0 - 0.5 * ff);
@@ -204,16 +204,16 @@ export function buildBuildings(scene, world) {
     const W = ch.w;
     const allRings = [ring, ...(b.hl || []).map((h) => { const q = []; for (let i = 0; i < h.length; i += 2) q.push([h[i] / 10, h[i + 1] / 10]); return q; })];
     for (const rg of allRings) {
+      const lay = wallLayout(rg, bay);
       for (let i = 0; i < rg.length; i++) {
+        const e = lay[i]; if (!e) continue;
         const p = rg[i], q = rg[(i + 1) % rg.length];
-        const dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz); if (L < 0.05) continue;
-        // outward normal: ring is CCW in (x, z) with z south => outward is (dz, -dx)
-        const nx = dz / L, nz = -dx / L;
-        const nb = Math.max(1, Math.floor(L / bay)); const u0 = -(L - nb * bay) / 2; const Leff = nb * bay;
+        // curved runs (see wallLayout): window bays run on across the facets and normals blend at shared vertices
+        const u0 = e.u0, L = e.L, Leff = e.Leff;
         const v0 = base - pad, v1 = H;
-        const quad = [[p, v0, u0], [q, v1, u0 + L], [q, v0, u0 + L], [p, v0, u0], [p, v1, u0], [q, v1, u0 + L]];
-        for (const [pt, v, u] of quad) {
-          W.pos.push(pt[0], pad + v, pt[1]); W.nrm.push(nx, 0, nz); W.uv.push(u, v, Leff);
+        const quad = [[p, v0, u0, e.np], [q, v1, u0 + L, e.nq], [q, v0, u0 + L, e.nq], [p, v0, u0, e.np], [p, v1, u0, e.np], [q, v1, u0 + L, e.nq]];
+        for (const [pt, v, u, n] of quad) {
+          W.pos.push(pt[0], pad + v, pt[1]); W.nrm.push(n[0], 0, n[1]); W.uv.push(u, v, Leff);
           W.wall.push(tmpC.r, tmpC.g, tmpC.b); W.trim.push(tmpT.r, tmpT.g, tmpT.b);
           W.f.push(floorH, winW, bay, st.tile); W.g.push(st.ground || 0, seed, H, st.win); W.awn.push(...awn); W.frm.push(...frm); W.low.push(...low); W.fin.push(...fin); W.base.push(...bse); W.sur.push(...sur);
         }
@@ -307,6 +307,45 @@ function roofStyle(b, st) {
   if (!b.lr || (o && o.roof) || (b.n && NAMED[b.n])) return { roof: st.roof, pitch: st.pitch };
   if (b.lr === 'f') return { roof: 'flat' };
   return { roof: b.lr === 'g' ? 'gable' : 'hip', pitch: b.lp, rise: b.lrh, ang: b.la };
+}
+
+// Wall layout for one ring. OSM curves arrive as chains of short facets (the build simplifies outlines to 0.5 m, so a
+// curved facade becomes 3-12 m facets turning 3-30 deg each). A vertex is "smooth" when it turns 2-32 deg and a
+// neighbouring vertex turns the same way (a lone bend in a straight block stays a crisp corner). Edges joined by smooth
+// vertices form one run: windows are laid out over the run's whole length (no re-centred bay per facet, fins and
+// window columns keep their rhythm round the curve) and the normal at a smooth vertex is the average of its two
+// facets, so the lighting rolls round the curve instead of banding facet by facet.
+// Returns per edge { L, u0 (u at the start vertex), Leff (window-band length of the run), np, nq (normals) } or null.
+function wallLayout(rg, bay) {
+  const n = rg.length, E = [];
+  for (let i = 0; i < n; i++) {
+    const p = rg[i], q = rg[(i + 1) % n], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz);
+    E.push(L < 0.05 ? null : { L, n: [dz / L, -dx / L], a: Math.atan2(dz, dx) });
+  }
+  const live = E.map((e, i) => (e ? i : -1)).filter((i) => i >= 0);
+  const out = new Array(n).fill(null); if (!live.length) return out;
+  const m = live.length;
+  // turn at the start vertex of live edge k (between live edge k-1 and k), signed degrees
+  const turn = live.map((i, k) => { const a = E[live[(k - 1 + m) % m]], b = E[i]; return ((b.a - a.a) * 180 / Math.PI + 540) % 360 - 180; });
+  const bend = (k) => { const t = turn[(k + m) % m]; return Math.abs(t) > 2 && Math.abs(t) < 32 && E[live[(k + m) % m]].L < 26 && E[live[(k - 1 + m) % m]].L < 26 ? Math.sign(t) : 0; };
+  const smooth = live.map((_, k) => { const s = bend(k); return s !== 0 && (bend(k - 1) === s || bend(k + 1) === s); });
+  // runs of live edges joined by smooth vertices; start after a crisp vertex (or anywhere for a closed curve)
+  let s0 = smooth.findIndex((v) => !v); const closed = s0 < 0; if (closed) s0 = 0;
+  const runs = []; let cur = null;
+  for (let j = 0; j < m; j++) { const k = (s0 + j) % m; if (!cur || !smooth[k] || (closed && j === 0)) { cur = []; runs.push(cur); } cur.push(k); }
+  for (const run of runs) {
+    const Lrun = run.reduce((a, k) => a + E[live[k]].L, 0);
+    const nb = Math.max(1, Math.floor(Lrun / bay)), Leff = nb * bay;
+    let u = -(Lrun - Leff) / 2;
+    for (let j = 0; j < run.length; j++) {
+      const k = run[j], e = E[live[k]];
+      const avg = (k2) => { const a = E[live[(k2 - 1 + m) % m]].n, b = E[live[k2]].n, x = a[0] + b[0], z = a[1] + b[1], l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
+      const kn = (k + 1) % m;
+      out[live[k]] = { L: e.L, u0: u, Leff, np: smooth[k] ? avg(k) : e.n, nq: smooth[kn] ? avg(kn) : e.n };
+      u += e.L;
+    }
+  }
+  return out;
 }
 
 function pipFlat(x, z, r) {
