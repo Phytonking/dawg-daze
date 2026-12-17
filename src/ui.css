@@ -224,3 +224,42 @@ button { font: inherit; color: #fff; cursor: pointer; }
   #mg { top: calc(192px + var(--safe-t)); width: 150px; padding: 6px 9px 7px; font-size: 11px; }
   #mg .mg-h { font-size: 12.5px; } #mg .mg-h b { font-size: 16px; }
 }
+/* ---------- phone fit (mobile audit) ---------- */
+/* touch targets: 44 px minimum on touch screens (Apple HIG / WCAG 2.5.5) */
+@media (pointer: coarse) {
+  .close { width: 44px; height: 44px; top: 8px; right: 8px; }
+  .seg button { min-height: 44px; min-width: 44px; padding: 5px 12px; }
+  #dialog .opts .btn, #pause .btn, #lecture .btn { min-height: 44px; }
+  #map-side .row { min-height: 44px; padding: 10px 8px; }
+  #map-side .tabs button { min-height: 44px; padding: 4px 12px; }
+  #map-side input, #gtkey { min-height: 44px; }
+  #gtsave { min-height: 44px; }
+  .set-row input[type=range] { height: 44px; }
+  #passport .grid button { min-height: 44px; }
+  #osm { padding: 4px 2px; }
+  /* resting joystick: smaller and tucked into the corner (it jumps to the thumb on touch), clear of the buttons */
+  #stick { left: calc(18px + var(--safe-l)); bottom: calc(24px + var(--safe-b)); }
+  #stick:not(.on) { transform: scale(.72); transform-origin: 0 100%; }
+  /* stamps line never wraps under the minimap; hidden while a mini-game readout takes its place */
+  #stamps { width: auto; min-width: 128px; white-space: nowrap; }
+  #hud:has(#mg.on) #stamps { visibility: hidden; }
+  #mg { top: calc(172px + var(--safe-t)); }
+  #map-side { right: calc(14px + var(--safe-r)); }
+}
+/* phone landscape: the to-do stays above the resting joystick; the right column is the button cluster, so the mini-game
+   readout goes top-centre between the to-do and the minimap (place banners wait until the game ends) */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #todo { max-height: calc(100vh - 186px - var(--safe-t) - var(--safe-b)); overflow: hidden; }
+  #mg { top: calc(14px + var(--safe-t)); right: auto; left: 50%; transform: translateX(-50%); }
+  #hud:has(#mg.on) #stamps { visibility: visible; }
+  #hud:has(#mg.on) #banner { visibility: hidden; } /* the centre band holds the readout and the waypoint: no room for both */
+  /* banner and action prompt stay in the free band between the left column (to-do / joystick) and the button cluster */
+  #banner { left: calc(240px + var(--safe-l)); right: calc(150px + var(--safe-r)); }
+  #prompt { left: calc(120px + var(--safe-l)); right: calc(256px + var(--safe-r)); transform: none; width: fit-content; max-width: calc(100vw - 376px - var(--safe-l) - var(--safe-r)); margin: 0 auto; }
+}
+/* phone portrait: the to-do ends above the place banner (36% down, below any notch) */
+@media (pointer: coarse) and (orientation: portrait) {
+  #banner { top: calc(36% + var(--safe-t)); }
+  #hud:has(#mg.on) #banner { top: calc(41% + var(--safe-t)); } /* below a two-line mini-game readout */
+  #todo { max-height: calc(36vh - 66px); overflow: hidden; }
+}
