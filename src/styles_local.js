@@ -14,6 +14,7 @@
 const CREAM = 0xdcd2ba, WHITE = 0xe3dfd4, OCHRE = 0xd0a95e, TAN = 0xc9b089, GREYP = 0xaeb0ae, REDBR = 0x8e4e3c, BRNBR = 0x7f5a46, GREENP = 0x6a8a5c;
 
 export const BY_ID = {
+  w52136493: { wall: 0xc0714e, trim: 0xd8cfbe, surround: 0xd8cfbe, roofC: 0x6a6660, tile: 0, win: 0, floor: 4.2, note: 'University Presbyterian Church: light orange brick, cast-stone arcade / copings, punched windows; roofs from lidar (flat wings, shallow-gabled nave, bell tower in landmarks/upc.js; no roof field so the lidar forms win). C:"Seattle - University Presbyterian Church 01.jpg"..04 (sunlit)' },
   w223482674: { wall: 0xd6ccb0, trim: 0xece6d6, tile: 4, win: 0, roof: 'flat', note: 'Merrill Gardens: cream stucco senior residence. M: Mapillary street photo' },
   w356699659: { wall: 0xb0805c, trim: 0x8a3a28, lowerWall: 0xc2a07a, lowerH: 3.9, tile: 0, win: 0, ground: 1, roof: 'flat', note: 'Augusta: tan-orange brick, terracotta columns at base. M: Mapillary street photo' },
   w449301234: { wall: 0x8a8e94, trim: 0x2e3236, frame: 0x2a2d30, tile: 7, win: 0, roof: 'flat', note: 'Twelve at U District (West): grey panel tower. M: Mapillary street photo' },
