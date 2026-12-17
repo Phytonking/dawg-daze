@@ -82,7 +82,8 @@ void main(){
     if (wstyle < 2.5 && ground < 0.5) { float below = y0 - 0.05 - fv; sillStreak = step(abs(bu - 0.5), hw + 0.06) * step(0.0, below) * (1.0 - smoothstep(0.0, 0.3 + 0.25 * ihash(vec2(bi, fi + seed)), below)) * step(0.35, ihash(vec2(floor(bu * 14.0) + bi * 14.0, fi + seed * 3.0))); }
     if (wstyle > 2.5 && wstyle < 3.5) { float mull = step(fract(u / 1.6), 0.06); float span = step(fv, 0.16); win = clamp(1.0 - mull - span, 0.0, 1.0); frame = mull * (1.0 - span); surround = span; }
     // tall gothic: pointed head via a narrowing at the top of the opening
-    if (wstyle > 1.5 && wstyle < 2.5) { float top = smoothstep(0.75, 0.9, fv); win *= step(abs(bu - 0.5), hw * (1.0 - top * 0.9)); }
+    // (with stone surrounds the corners the arch cuts away are cut-stone spandrels, as on Savery / Smith / Gowen, not brick)
+    if (wstyle > 1.5 && wstyle < 2.5) { float top = smoothstep(0.75, 0.9, fv); float keep = step(abs(bu - 0.5), hw * (1.0 - top * 0.9)); if (vSur.r >= 0.0) surround = max(surround, win * (1.0 - keep)); win *= keep; }
     // mullion cross
     win *= 1.0 - step(abs(bu - 0.5), 0.012) * step(wstyle, 2.5);
     // storefront ground floor
