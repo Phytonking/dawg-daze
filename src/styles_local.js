@@ -239,4 +239,10 @@ export const BY_ID = {
   w216872720: { wall: 0x9a968c, trim: 0xe8e6de, frame: 0x3a3a38, tile: 3, win: 0, floor: 3.0, note: 'aPodment Suites at Venetia: grey-beige lap siding, white trim. M:1465100695079572, M:3233359910175055 (2025)' },
   w223357800: { wall: 0x8c5844, trim: 0x9aa4a0, frame: 0x3a3c40, tile: 0, win: 1, floor: 2.9, note: 'The Maverick (1960s): brown brick ends, grey-green spandrel bands between window rows. M:1785841712164543, M:1184505999790477 (2025)' },
   w223363054: { wall: 0xa8a8a4, trim: 0xe4e4e0, frame: 0x3a3c40, tile: 4, win: 1, floor: 2.8, note: 'Escolier Apartments: grey stucco with continuous white-railed balconies. M:825760873502450 (2025)' },
+  // ---- garish OSM colour tags (building:colour=red/yellow/green/brown drew pure CSS colours); colours from the photos
+  w98531533: { wall: 0x8e6e56, trim: 0xd8cfbc, surround: 0xd8cfbc, tile: 0, win: 0, floor: 3.0, roof: 'flat', note: 'The Stanford Apartments (1304 NE 42nd): tan-brown brick, cream stone trim, bay windows (OSM building:colour=red drew it pure red). M:829493099870322, M:1380415040359295 (2025)' },
+  w223479989: { wall: 0x6e4c3c, trim: 0xcfc6b4, tile: 0, win: 0, floor: 3.0, roof: 'flat', note: '4541 Brooklyn Ave NE (1927): dark brown brick walk-up (OSM building:colour=red drew it pure red). M:27074870258782270, M:873738485279447 (2026)' },
+  w217698074: { wall: 0x6a4636, trim: 0xcfc4ae, note: "Saint Patrick's Church: dark brown brick behind the trees (OSM building:colour=brown drew it bright red). M:4185728821640660, M:2570461429970914 (2025)" },
+  w863258055: { wall: 0xcfc08a, trim: 0xe8e4d8, tile: 4, win: 0, floor: 3.0, note: 'Apartments off I-5 / NE 40th, pale butter-yellow stucco wing (OSM building:colour=yellow drew it pure yellow). M:1917214535874009 (2025)' },
+  w863258057: { wall: 0x77805a, trim: 0xe8e4d8, tile: 4, win: 0, floor: 3.0, note: 'Same block, olive-green balcony stack (OSM building:colour=green drew it pure green). M:1917214535874009 (2025)' },
 };
