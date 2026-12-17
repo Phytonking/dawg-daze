@@ -172,7 +172,7 @@ export function buildTerrain(scene, world, quality) {
     // window spill: a soft warm band hugging every building wall (bigger buildings spill more)
     lg.save(); lg.lineJoin = 'round';
     for (const b of world.buildings) {
-      if (b.hidden || b.c === 'shed' || b.c === 'garage' || b.h < 6) continue;
+      if (b.hidden || b.g || b.c === 'shed' || b.c === 'garage' || b.h < 6) continue;
       lg.beginPath(); for (let i = 0; i < b.r.length; i += 2) { const px = (b.r[i] / 10 - DET[0]) * lsx, pz = (b.r[i + 1] / 10 - DET[1]) * lsz; i ? lg.lineTo(px, pz) : lg.moveTo(px, pz); } lg.closePath();
       const w0 = (b.h > 15 ? 10 : 6) * lsx;
       for (const [k, a] of [[1, 0.07], [0.6, 0.07], [0.3, 0.08]]) { lg.strokeStyle = `rgba(255,190,120,${a})`; lg.lineWidth = Math.max(1, w0 * k); lg.stroke(); }

@@ -111,8 +111,7 @@ export class Player {
     let d = this.camDist;
     for (let t = 0.6; t <= this.camDist; t += 0.35) {
       const x = shoulder.x + dir.x * t, z = shoulder.z + dir.z * t, y = shoulder.y + dir.y * t;
-      const bi = this.spatial.buildingAt(x, z);
-      if (bi >= 0 && y < this.spatial.world.buildings[bi].y + this.spatial.world.buildings[bi].h) { d = Math.max(0.6, t - 0.4); break; }
+      if (y < this.spatial.topAt(x, z)) { d = Math.max(0.6, t - 0.4); break; }
       if (y < ground(x, z) + 0.3) { d = Math.max(0.6, t - 0.3); break; }
     }
     this.curDist = this.curDist === undefined ? d : this.curDist + (d - this.curDist) * Math.min(1, dt * (d < this.curDist ? 20 : 4));
