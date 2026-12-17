@@ -29,7 +29,7 @@ function crownGeo(kind) {
   return g;
 }
 
-export function buildTrees(scene, world, spatial, quality, season = 'spring') {
+export function buildTrees(scene, world, spatial, quality, season = 'spring', colliders = true) {
   const pts = { decid: [], conifer: [], cherry: [], everg: [] };
   // UW campus tree inventory (UW Facilities BIT): real positions, types and heights. Where it has trees, the
   // OSM trees, scattered groves and generated street trees are dropped so the campus isn't double-planted.
@@ -137,7 +137,7 @@ export function buildTrees(scene, world, spatial, quality, season = 'spring') {
         if (sp < 0.07) c.setRGB(v * 0.62, v * 0.66, v * 0.62); else if (sp < 0.27) c.setRGB(v * 0.78, v * 0.86, v * 0.8); else if (sp < 0.42) c.setRGB(v * 1.12, v * 1.12, v * 0.78); }
       mesh.setColorAt(i, c);
       allTrunks.push(x, y, z, trunkH + 1.2, Math.max(0.8, w * 0.08));
-      if (kind !== 'conifer' || h > 0) spatial.addCircle(x, z, 0.35, y + trunkH + 1);
+      if (colliders && (kind !== 'conifer' || h > 0)) spatial.addCircle(x, z, 0.35, y + trunkH + 1);
     });
     mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere();
     group.add(mesh); count += list.length;
@@ -162,7 +162,13 @@ export function buildTrees(scene, world, spatial, quality, season = 'spring') {
   const culler = new InstanceCuller();
   for (const ch of group.children) if (ch.isInstancedMesh) culler.add(ch, ch === trunks ? 260 : ch.name === 'petals' ? 220 : quality.treeRange || 700);
   culler.shadowR = quality.shadowCastR || 0;
-  return { group, count, cherry: pts.cherry, culler };
+  // free everything this build made on the GPU (season change rebuilds the trees)
+  const dispose = () => {
+    scene.remove(group);
+    group.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); o.material.uniforms?.map?.value?.dispose(); o.material.dispose(); o.dispose?.(); });
+    culler.items.length = 0;
+  };
+  return { group, count, cherry: pts.cherry, culler, dispose };
 }
 
 export function buildProps(scene, world) {
