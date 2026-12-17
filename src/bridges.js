@@ -200,12 +200,23 @@ export function buildBridges(scene, world) {
   }
 
   if (!tri.length) return { count: 0 };
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(triCol, 3));
-  g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, makeLit({ vcol: true, side: THREE.DoubleSide }));
-  mesh.name = 'bridges'; mesh.matrixAutoUpdate = false;
+  // one mesh per 400 m cell (by triangle centroid) so the camera and sun-shadow frustums can cull them: as a single
+  // mesh every bridge in the city was drawn twice a frame (~53k tris) wherever the player stood
+  const CELL = 400, cells = new Map();
+  for (let t = 0; t < tri.length; t += 9) {
+    const k = Math.floor((tri[t] + tri[t + 3] + tri[t + 6]) / 3 / CELL) + ',' + Math.floor((tri[t + 2] + tri[t + 5] + tri[t + 8]) / 3 / CELL);
+    let c = cells.get(k); if (!c) cells.set(k, c = { p: [], c: [] });
+    for (let q = 0; q < 9; q++) { c.p.push(tri[t + q]); c.c.push(triCol[t + q]); }
+  }
+  const mat = makeLit({ vcol: true, side: THREE.DoubleSide });
+  const mesh = new THREE.Group(); mesh.name = 'bridges';
+  for (const c of cells.values()) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(c.p, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c.c, 3));
+    g.computeVertexNormals(); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; mesh.add(m);
+  }
   scene.add(mesh);
   return { count: n, tris: tri.length / 9 };
 }
