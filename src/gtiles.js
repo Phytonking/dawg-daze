@@ -109,7 +109,7 @@ export class GTiles {
     const draco = new DRACOLoader().setDecoderPath(new URL('../vendor/3d-tiles/draco/', import.meta.url).href);
     tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: draco }));
     tiles.registerPlugin(new TileCompressionPlugin());
-    tiles.errorTarget = this.phone ? 24 : 12;
+    tiles.errorTarget = this.phone ? 12 : 6; // screen-space error in pixels of our low internal resolution (853x480 desktop): lower = sharper
     tiles.lruCache.minSize = this.phone ? 300 : 900; tiles.lruCache.maxSize = this.phone ? 500 : 1600;
     if ('maxBytesSize' in tiles.lruCache) tiles.lruCache.maxBytesSize = (this.phone ? 0.25 : 0.6) * 2 ** 30;
     tiles.group.name = 'gtiles'; tiles.group.matrixAutoUpdate = false;
