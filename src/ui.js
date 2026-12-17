@@ -165,6 +165,7 @@ export class UI {
       <div class="set-row"><span>Season</span>${seg('season', ['spring', 'summer', 'autumn', 'winter'], ['Cherry blossom', 'Summer', 'Autumn', 'Winter'])}</div>
       <div class="set-row"><span>Seattle drizzle</span>${seg('rain', ['0', '1'], ['Off', 'On'])}</div>
       <div class="set-row"><span>People</span>${seg('people', ['20', '50', '90'], ['Few', 'Some', 'Lots'])}</div>
+      ${g.gtiles ? g.gtiles.settingsHTML(seg) : ''}
       <div class="set-row"><span>Look sensitivity</span><input type="range" min="0.4" max="2" step="0.1" value="${s.sens}" id="sensr"></div>
       <p style="font-size:12px;opacity:.6">Season and people changes rebuild trees/crowds. Map data © OpenStreetMap contributors (ODbL). Elevation: AWS Terrain Tiles (USGS 3DEP). Campus tree inventory: University of Washington Facilities, Business Innovation &amp; Technology (BIT), used for educational purposes. Unofficial fan project.</p>
       ${back ? '<button class="btn" id="setback">Back</button>' : ''}`;
@@ -174,6 +175,7 @@ export class UI {
     el.querySelectorAll('.seg').forEach((sg) => sg.querySelectorAll('button').forEach((b) => b.onclick = () => { g.setSetting(sg.dataset.key, b.dataset.v); this.showSettings(back); }));
     el.querySelector('#todr').oninput = (e) => { g.tod.hour = +e.target.value; el.querySelector('#todv').textContent = fmtHour(g.tod.hour); };
     el.querySelector('#sensr').oninput = (e) => g.setSetting('sens', +e.target.value);
+    g.gtiles?.bindSettings(el, () => this.showSettings(back));
   }
 
   // ---------- customize ----------
