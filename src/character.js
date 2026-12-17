@@ -1,7 +1,7 @@
 // Low-poly characters animated in the vertex shader from per-instance state, so the whole crowd is one draw call.
 // Humanoid: ~400 tris, bones = torso, head, armL, armR, legL, legR. Quadruped (Dubs) and ducks use the same idea.
 import * as THREE from 'three';
-import { U, GLSL_COMMON } from './shared.js';
+import { U, GLSL_COMMON, GLSL_SHADOW } from './shared.js';
 
 // ---------- geometry builders ----------
 function addBox(B, w, h, d, cx, cy, cz, bone, slot, taper = 1) {
@@ -163,8 +163,9 @@ void main(){
 }`;
 const FS = /* glsl */`
 ${GLSL_COMMON}
+${GLSL_SHADOW}
 varying vec3 vCol; varying vec3 vL; varying vec3 vW;
-void main(){ vec3 c = vCol * vL; gl_FragColor = vec4(applyFog(c, vW), 1.0); }`;
+void main(){ vec3 c = sunShadow(vCol * vL, vW, facetLit(vW)); gl_FragColor = vec4(applyFog(c, vW), 1.0); }`;
 
 function InstancedBufferAttributeOnes(n) { const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3 + 2] = 1; } return new THREE.InstancedBufferAttribute(a, 3); }
 
@@ -179,7 +180,7 @@ export class Crowd {
     this.cols = [];
     for (let k = 0; k < 6; k++) { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); g.setAttribute('aC' + k, a); this.cols.push(a); }
     const mat = new THREE.ShaderMaterial({ uniforms: { ...U, uKind: { value: kind } }, vertexShader: VS, fragmentShader: FS });
-    this.mesh = new THREE.InstancedMesh(g, mat, max);
+    this.mesh = new THREE.InstancedMesh(g, mat, max); this.mesh.userData.noCast = true;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;

@@ -15,6 +15,7 @@ import { NPCs } from './npc.js';
 import { Dubs, Ducks } from './dubs.js';
 import { UI } from './ui.js';
 import { Activities } from './activities.js';
+import { initShadows } from './shadows.js';
 import { buildDestinations, PASSPORT, infoFor, INFO } from './places.js';
 import { loadLandmarks } from './landmarks/index.js';
 import * as TEX from './textures.js';
@@ -192,7 +193,7 @@ async function boot() {
     setSetting: (k, v) => {
       settings[k] = v; try { localStorage.setItem('dd.settings', JSON.stringify(settings)); } catch { /* */ }
       if (k === 'era') { post.setEra(v, quality.lines[v]); }
-      if (k === 'quality') { Object.assign(quality, PRESETS[qName()]); post.scale = 1; post.setEra(settings.era, quality.lines[settings.era]); }
+      if (k === 'quality') { Object.assign(quality, PRESETS[qName()]); if (game.shadows) game.shadows.enabled = qName() !== 'low'; post.scale = 1; post.setEra(settings.era, quality.lines[settings.era]); }
       if (k === 'rain') TOD.rain = +v;
       if (k === 'season') { scene.remove(trees.group); trees = buildTrees(scene, world, spatial, quality, v); trees.culler.update(camera, true); game.season = v; TOD.dayOfYear = { spring: 85, summer: 180, autumn: 290, winter: 350 }[v]; }
       if (k === 'people') npcs.max = Math.min(+v, npcs.crowd.max);
@@ -361,7 +362,11 @@ async function boot() {
     camera.lookAt(p.x - Math.cos(yaw) * 0.5, p.y + 1.0, p.z + Math.sin(yaw) * 0.5);
   }
 
-  function render() { post.render(scene, camera, U.uNight.value); }
+  // sun shadows: off on Low, 1024 px / 60 m on phones, 2048 px / 85 m elsewhere
+  const shadows = initShadows(renderer, scene, { size: PHONE ? 1024 : 2048, radius: PHONE ? 60 : 85, strength: () => 1 - 0.65 * Math.min(1, TOD.rain) });
+  shadows.enabled = qName() !== 'low';
+  game.shadows = shadows;
+  function render() { shadows.update(camera, player.pos); post.render(scene, camera, U.uNight.value); }
   function loop(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     step(dt); render();

@@ -1,7 +1,7 @@
 // Terrain chunks (4 m grid, two LODs, skirts) over the walkable region, a coarse outer ring to the horizon,
 // a painted land-cover texture (grass, paths, Red Square brick, roads, water), and the lake.
 import * as THREE from 'three';
-import { U, GLSL_COMMON, rng } from './shared.js';
+import { U, GLSL_COMMON, GLSL_SHADOW, rng } from './shared.js';
 import { ground, heightInfo } from './data.js';
 import { groundDetail, waterTex } from './textures.js';
 
@@ -194,14 +194,14 @@ export function buildTerrain(scene, world, quality) {
     uniforms: terrU,
     vertexShader: `${GLSL_COMMON} varying vec3 vW; varying vec3 vL;
       void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vL = twoTone(normalize(normal), 1.0); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `${GLSL_COMMON} uniform sampler2D uPaint; uniform sampler2D uDetail; uniform sampler2D uLight; uniform vec4 uDet; varying vec3 vW; varying vec3 vL;
+    fragmentShader: `${GLSL_COMMON} ${GLSL_SHADOW} uniform sampler2D uPaint; uniform sampler2D uDetail; uniform sampler2D uLight; uniform vec4 uDet; varying vec3 vW; varying vec3 vL;
       void main(){
         vec2 uv = (vW.xz - uDet.xy) / uDet.zw;
         vec3 a = texture2D(uPaint, uv).rgb;
         float dt = texture2D(uDetail, vW.xz * 0.35).r * 2.0;
         float dt2 = texture2D(uDetail, vW.xz * 0.045).r * 2.0;
         a *= mix(1.0, dt, 0.35) * mix(1.0, dt2, 0.25);
-        vec3 c = a * vL * (1.0 - 0.15 * uWet);
+        vec3 c = sunShadow(a * vL * (1.0 - 0.15 * uWet), vW, facetLit(vW));
         if (uWet > 0.01) { // wet hard surfaces: darker, sky sheen at grazing angles, puddles in low spots
           float hard = 1.0 - smoothstep(0.0, 0.06, a.g - max(a.r, a.b));
           vec3 vd = normalize(uCamPos - vW); float fr = pow(1.0 - clamp(vd.y, 0.0, 1.0), 4.0);
@@ -256,7 +256,7 @@ export function buildTerrain(scene, world, quality) {
   }
   for (let z0 = DET[1]; z0 < DET[3]; z0 += CH) for (let x0 = DET[0]; x0 < DET[2]; x0 += CH) {
     const hi = new THREE.Mesh(chunkGeo(x0, z0, STEP), terrMat);
-    const lo = new THREE.Mesh(chunkGeo(x0, z0, STEP * 4), terrMat);
+    const lo = new THREE.Mesh(chunkGeo(x0, z0, STEP * 4), terrMat); hi.userData.noCast = lo.userData.noCast = true;
     hi.matrixAutoUpdate = lo.matrixAutoUpdate = false;
     group.add(hi, lo);
     chunks.push({ hi, lo, cx: x0 + CH / 2, cz: z0 + CH / 2 });
@@ -281,7 +281,7 @@ export function buildTerrain(scene, world, quality) {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.setIndex(idx); geo.computeVertexNormals();
-    const outer = new THREE.Mesh(geo, outerMat); outer.name = 'outer'; outer.matrixAutoUpdate = false;
+    const outer = new THREE.Mesh(geo, outerMat); outer.name = 'outer'; outer.userData.noCast = true; outer.matrixAutoUpdate = false;
     group.add(outer);
     // Beyond the DEM: a flat far plane so the horizon is never empty.
     const far = new THREE.Mesh(new THREE.PlaneGeometry(30000, 30000).rotateX(-Math.PI / 2), outerMat);
@@ -322,7 +322,7 @@ export function buildTerrain(scene, world, quality) {
     if (world.fountainWaterY !== undefined && p.bb[0] < 160 && p.bb[2] > 110 && p.bb[1] < 270 && p.bb[3] > 225) continue;
     const pts = []; for (let i = 0; i < p.r.length; i += 2) pts.push(new THREE.Vector2(p.r[i] / 10, -p.r[i + 1] / 10));
     const g = new THREE.ShapeGeometry(new THREE.Shape(pts)).rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(g, waterMat); m.position.y = p.rim - 0.15; m.name = 'pool'; group.add(m);
+    const m = new THREE.Mesh(g, waterMat); m.userData.noCast = true; m.position.y = p.rim - 0.15; m.name = 'pool'; group.add(m);
   }
   scene.add(group);
 
