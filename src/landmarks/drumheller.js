@@ -33,6 +33,15 @@ export default {
       const ga = ground(cx + Math.sin(t0) * (R + 4.5), cz + Math.cos(t0) * (R + 4.5)) + 0.06, gb = ground(cx + Math.sin(t1) * (R + 4.5), cz + Math.cos(t1) * (R + 4.5)) + 0.06;
       st.color(0xb5b0a6); st.quad(P(R + 4.5, gb, t1), P(R + 4.5, ga, t0), P(R + 0.7, Math.max(ga, gy + 0.06), t0), P(R + 0.7, Math.max(gb, gy + 0.06), t1));
     }
+    // contact AO at the foot of the coping, following the apron's slope (it is built ~0.06 m over the terrain)
+    if (ctx.ao) {
+      const ring = []; for (let i = 0; i < 32; i++) { const t = i / 32 * Math.PI * 2; ring.push([cx + Math.sin(t) * (R + 0.7), cz + Math.cos(t) * (R + 0.7)]); }
+      const apronY = (x, z) => {
+        const dx = x - cx, dz = z - cz, r = Math.hypot(dx, dz) || 1, go = ground(cx + dx / r * (R + 4.5), cz + dz / r * (R + 4.5)) + 0.06;
+        const gi = Math.max(go, gy + 0.06), f = Math.min(1, Math.max(0, (r - R - 0.7) / 3.8)); return gi + (go - gi) * f;
+      };
+      ctx.ao.addRing(ring, { y: apronY, w: 1.3, s: 0.8 });
+    }
     // pipe ring + central nozzle housing
     st.color(0x55585a);
     const PR = 6.5;

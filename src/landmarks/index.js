@@ -3,6 +3,7 @@
 //     build(ctx) { ...add meshes to ctx.group...; return { tris?, calls? } } }
 // Replaced buildings keep their footprint collision walls unless the module sets `dropCollision: true`.
 // ctx = { THREE, group, makeLit, U, GLSL_COMMON, ground, proj, world, spatial, building(name|id), tex, mergeGeos, rng, hash2 }
+//   ctx.ao: contact AO (src/contactao.js): addPlaza(poly, lift) for raised paving, addRing / addBox / addBlob for occluders
 // Files are loaded independently: one failing module only logs a warning (check the console!).
 export const FILES = [
   // Agent A: central campus

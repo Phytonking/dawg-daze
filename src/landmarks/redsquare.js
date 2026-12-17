@@ -21,6 +21,8 @@ export default {
   replaces: ['w445398675', 'w445398677'],
   build(ctx) {
     const { THREE, group, makeLit, ground, spatial, building } = ctx;
+    // contact AO onto the paving (the paving hides the terrain-level strips); no-op stub if the module is built standalone
+    const ao = ctx.ao || { addPlaza() {}, addRing() {}, addBox() {}, addBlob() {} };
     const pave = Kit(THREE), stone = Kit(THREE), brick = Kit(THREE), det = Kit(THREE);
     stone.uvs = 1 / 2.4; brick.uvs = 1 / 1.2;
     const LIFT = 0.1;
@@ -28,6 +30,7 @@ export default {
     // ---------- paving: the plaza between Odegaard, Kane, Suzzallo, Gerberding and Meany (traced from OSM footprints)
     const poly = [[-50, -14], [-31.9, -16.5], [-28, -28.5], [-28, -47], [-6, -47], [-1.4, -40.9], [40.9, -19.1], [47.5, -27], [58, -26], [64, -21],
       [77.4, -11.6], [65.9, 53.3], [66.7, 60.3], [40.3, 68.7], [33.8, 67.5], [-12, 60.7], [-18.9, 60.6], [-21, 64], [-43, 64], [-43, 11], [-50, 11]];
+    ao.addPlaza(poly, LIFT);
     const G = 2;
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     const nx = Math.ceil((x1 - x0) / G), nz = Math.ceil((z1 - z0) / G);
@@ -77,6 +80,7 @@ export default {
       const q = [P(-L / 2, -W / 2), P(L / 2, -W / 2), P(L / 2, W / 2), P(-L / 2, W / 2)];
       const seg = []; for (let i = 0; i < 4; i++) seg.push(...q[i], ...q[(i + 1) % 4]);
       spatial.addSegments(seg, y + 0.5);
+      ao.addBox(cx, cz, L, W, ang, { w: 0.9, s: 0.85 });
     };
     const fa = Math.atan2(t[1], t[0]);
     seat(18, 26, 9, 2.6, fa + Math.PI / 2); seat(30, 40, 8, 2.6, fa + Math.PI / 2); seat(-4, 30, 9, 2.6, fa + Math.PI / 2); seat(2, 8, 7, 2.4, fa);
@@ -101,6 +105,8 @@ export default {
       det2.tri([0.56, y0 + 7.1, -0.56], [-0.56, y0 + 7.1, -0.56], [0.2, y0 + 7.6, 0.0]);
       det2.tri([-0.56, y0 + 7.1, -0.56], [-0.56, y0 + 7.1, 0.56], [0.2, y0 + 7.6, 0.0]);
       spatial.addCircle(ox, oz, 1.9);
+      ao.addBox(ox, oz, 8.5, 8.5, 0.6, { w: 1.3, s: 0.9 }); // plinth on the brick
+      ao.addBox(ox, oz, 3.2, 3.2, 0.6, { y: gy + 0.42, w: 0.9, s: 0.8 }); // pyramid on the plinth
     }
 
     // ---------- brick ventilation towers (the "campanile"), stepped slabs with a deep slot
@@ -139,6 +145,8 @@ export default {
         const u = 0.5 + (L - 1) * i / n0;
         const g = ground(p0[0] + (p1[0] - p0[0]) * u / L, p0[1] + (p1[1] - p0[1]) * u / L);
         stone.color(CONC); stone.box(u - 0.4, u + 0.4, g - 0.5, top + 0.2, 0, 1.6, { skip: 'k' });
+        const ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]), ca = Math.cos(ang), sa = Math.sin(ang);
+        ao.addBox(p0[0] + ca * u - sa * 0.8, p0[1] + sa * u + ca * 0.8, 0.8, 1.6, ang, { w: 0.8, s: 0.8 });
       }
       stone.color(0xc4bfb5); stone.box(0, L, top - 1.2, top + 0.4, 0, 1.75, { skip: 'k' });
     }

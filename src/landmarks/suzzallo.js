@@ -450,6 +450,12 @@ export default {
     add([-0.6, 0], [-0.6, tD]); add([-0.6, tD], [e0, tD]); add([e0, tD], [e0, tD + nS * 0.36]); add([e0, tD + nS * 0.36], [e1, tD + nS * 0.36]);
     add([e1, tD + nS * 0.36], [e1, tD]); add([e1, tD], [L + 0.6, tD]); add([L + 0.6, tD], [L + 0.6, 0]);
     spatial.addSegments(segs, Ty + 1.5);
+    // contact AO: terrace foot + steps on Red Square's brick, and along the facade on the terrace top
+    if (ctx.ao) {
+      const sD = tD + nS * 0.36;
+      ctx.ao.addRing([P(-0.6, 0), P(-0.6, tD), P(e0, tD), P(e0, sD), P(e1, sD), P(e1, tD), P(L + 0.6, tD), P(L + 0.6, 0)], { w: 1.2, s: 0.85 });
+      ctx.ao.addRing([P(-0.6, 0.02), P(L + 0.6, 0.02)], { y: Ty, open: true, toward: P(L / 2, 2), w: 1.1, s: 0.8 });
+    }
 
     // ---------- meshes (3 draw calls)
     const stoneMat = makeLit({ map: ashlarTex(THREE), vcol: true, gradient: { bottom: 0xd9d4ca, top: 0xffffff, y: [pad, pad + 14] } });
