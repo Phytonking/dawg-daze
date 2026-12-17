@@ -237,6 +237,7 @@ async function boot() {
     if (Math.hypot(dubs.x - p.x, dubs.z - p.z) < 2.6) { dubs.pet(); acts.emit('pet'); ui.toast(`You pet Dubs. Good boy! ♥ ${Math.round(dubs.affection)}`); return; }
     const a = npcs.nearestTo(p.x, p.z, 2.8);
     if (a) { setInputEnabled(false); document.exitPointerLock?.(); ui.talk(a); acts.emit('talk'); return; }
+    if (acts.mg.interact()) return;
     const nb = spatial.nearestBuilding(p.x, p.z, 7);
     if (nb) { const hall = acts.hallNear(nb.bi); if (hall && acts.startLecture(hall)) { setInputEnabled(false); document.exitPointerLock?.(); return; } ui.showBuilding(nb.bi); return; }
     const pl = spatial.placeAt(p.x, p.z);
@@ -248,6 +249,7 @@ async function boot() {
     const p = player.pos;
     if (Math.hypot(dubs.x - p.x, dubs.z - p.z) < 2.6) return 'Pet Dubs';
     const a = npcs.nearestTo(p.x, p.z, 2.8); if (a) return `Talk to ${a.p.name.split(' ')[0]}`;
+    const mg = acts.mg.prompt(); if (mg) return mg;
     const nb = spatial.nearestBuilding(p.x, p.z, 7);
     if (nb) { const hall = acts.hallNear(nb.bi); if (hall) return acts.promptFor(hall); const b = world.buildings[nb.bi]; return `Info: ${b.n || (b.ad ? b.ad : 'building')}`; }
     const pl = spatial.placeAt(p.x, p.z); if (pl && infoFor(pl.n)) return `About ${pl.n}`;
