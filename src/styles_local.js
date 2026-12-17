@@ -231,4 +231,12 @@ export const BY_ID = {
   w353499566: { wall: 0xc8ccc8, trim: 0xe8e8e4, frame: 0x3a3c40, tile: 2, win: 0, floor: 3.0, note: 'Portage Bay waterfront apartments (1960s): pale grey with concrete breeze-block screen walls. M:580668120625641, M:505934648411937 (2021)' },
   w223357551: { wall: 0xb4b2ac, trim: 0xd8d6d0, frame: 0x34363a, lowerWall: 0x8e8c88, lowerH: 3.5, tile: 4, win: 0, floor: 3.0, ground: 1, note: 'University Inn: light grey stucco with curved corner over split-face block base. M:2099645700844415, M:1598144144935978 (2025-26)' },
   w216872643: { wall: 0xe4e4e0, trim: 0xd0d0cc, frame: 0x3a3c40, tile: 4, win: 0, floor: 2.9, note: 'Portage Bay apartments (4016 8th Ave NE): white 1960s stucco block with stacked balconies. M:25598544266440803, M:1153798036629587 (2026)' },
+  w223357548: { wall: 0x8a4a3e, trim: 0x4a4e54, frame: 0x2e3034, tile: 0, win: 0, floor: 3.0, ground: 1, note: 'NORA West: red-brown brick mid-rise with grey panel bays. M:1355732149384938, M:878936297969169 (2025)' },
+  w223357787: { wall: 0xdcdad4, trim: 0xa8503e, frame: 0x2e3034, tile: 7, win: 0, floor: 3.0, ground: 2, note: 'NORA East: white panels with terracotta-red panel bay, glazed lobby. M:2577425359301297, M:759642873799824 (2025)' },
+  w615156246: { wall: 0xd07a5a, trim: 0xe8e4da, frame: 0x3a3634, tile: 4, win: 0, floor: 3.0, note: 'Eastlake apartments: coral-orange stucco with balconies. M:2908415609548654 (2025)' },
+  w216872690: { wall: 0x6e747a, trim: 0xd8d8d4, frame: 0x2e3034, tile: 3, win: 0, floor: 3.0, note: '4233 9th Ave NE: charcoal-grey lap siding apartments. M:1311079324153884 (2025)' },
+  w600101747: { wall: 0xb02a30, trim: 0xb02a30, frame: 0x2a2a2a, tile: 7, win: 0, floor: 3.0, note: 'DXU Apartment: bright red metal box-frame facade around dark windows. M:1187293212731679 (2025)' },
+  w216872720: { wall: 0x9a968c, trim: 0xe8e6de, frame: 0x3a3a38, tile: 3, win: 0, floor: 3.0, note: 'aPodment Suites at Venetia: grey-beige lap siding, white trim. M:1465100695079572, M:3233359910175055 (2025)' },
+  w223357800: { wall: 0x8c5844, trim: 0x9aa4a0, frame: 0x3a3c40, tile: 0, win: 1, floor: 2.9, note: 'The Maverick (1960s): brown brick ends, grey-green spandrel bands between window rows. M:1785841712164543, M:1184505999790477 (2025)' },
+  w223363054: { wall: 0xa8a8a4, trim: 0xe4e4e0, frame: 0x3a3c40, tile: 4, win: 1, floor: 2.8, note: 'Escolier Apartments: grey stucco with continuous white-railed balconies. M:825760873502450 (2025)' },
 };
