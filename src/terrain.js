@@ -96,9 +96,30 @@ export function buildTerrain(scene, world, quality) {
     let mx = 0, mz = 0; for (let i = 0; i < a.r.length; i += 2) { mx += a.r[i]; mz += a.r[i + 1]; } mx /= a.r.length * 5; mz /= a.r.length * 5;
     if (Math.hypot(mx, mz) < 110) { poly(a.r, a.hl); g.fillStyle = PAL.brickDark; g.globalAlpha = 0.85; g.fill('evenodd'); g.globalAlpha = 1; }
   }
-  // Building footprints + contact shadow halo.
-  g.save(); g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 3.5 * sx; g.fillStyle = PAL.building;
-  for (const b of world.buildings) { if (b.hidden) continue; poly(b.r); g.fill(); }
+  // Contact ambient occlusion baked into the paint (no runtime cost): soft dark pools under tree canopies and benches,
+  // then building footprints with a wide skylight-occlusion halo plus a tight dark line where walls meet the ground.
+  // Soft discs use the shadow-offset trick: shapes are drawn one canvas-width off to the left, only their blurred
+  // shadow lands on the canvas (ctx.filter is not available on older iOS Safari).
+  const softDiscs = (pts, color, blurM) => {
+    if (!pts.length) return;
+    g.save(); g.shadowColor = color; g.shadowBlur = Math.max(1, blurM * sx); g.shadowOffsetX = PX; g.fillStyle = '#000';
+    g.beginPath();
+    for (const [x, z, rad] of pts) { const [px, pz] = toPx(x, z); if (px < -20 || pz < -20 || px > PX + 20 || pz > PX + 20) continue; g.moveTo(px - PX + rad * sx, pz); g.arc(px - PX, pz, rad * sx, 0, 6.2832); }
+    g.fill(); g.restore();
+  };
+  { const tr = [], uw = world.uwTrees || [];
+    for (let i = 0; i < uw.length; i += 5) { const h = uw[i + 3] / 10 || 8; tr.push([uw[i] / 10, uw[i + 1] / 10, Math.min(3.2, 0.9 + h * 0.14)]); }
+    if (!uw.length) for (let i = 0; i < world.trees.length; i += 4) tr.push([world.trees[i] / 10, world.trees[i + 1] / 10, 2.2]);
+    softDiscs(tr, 'rgba(18,28,8,0.42)', 2.4);
+    const bn = []; for (let i = 0; i < world.props.length; i += 3) if (world.props[i] === 'bench') bn.push([world.props[i + 1] / 10, world.props[i + 2] / 10, 0.9]);
+    softDiscs(bn, 'rgba(0,0,0,0.4)', 1.2);
+  }
+  g.save(); g.fillStyle = PAL.building;
+  for (const [col, blur] of [['rgba(0,0,0,0.42)', 8], ['rgba(0,0,0,0.62)', 2]]) {
+    g.shadowColor = col; g.shadowBlur = blur * sx;
+    g.beginPath(); for (const b of world.buildings) if (!b.hidden) { const r = b.r; for (let i = 0; i < r.length; i += 2) { const [px, pz] = toPx(r[i] / 10, r[i + 1] / 10); i ? g.lineTo(px, pz) : g.moveTo(px, pz); } g.closePath(); }
+    g.fill('nonzero');
+  }
   g.restore();
   // fine brush noise
   const img = g.getImageData(0, 0, PX, PX); const d = img.data;

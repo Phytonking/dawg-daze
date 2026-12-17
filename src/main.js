@@ -25,6 +25,7 @@ import { buildParking } from './parking.js';
 import { buildFarCity } from './farcity.js';
 import { buildTraffic } from './traffic.js';
 import { buildPiers } from './piers.js';
+import { buildContactAO } from './contactao.js';
 import { buildGables } from './gables.js';
 import { solidifyLandmarks } from './landsolid.js';
 
@@ -107,6 +108,7 @@ async function boot() {
   const spatial = new Spatial(world, bld.colliders);
   buildBridges(scene, world);
   buildPiers(scene, world);
+  const contactAO = buildContactAO(scene, world);
   setLoad(0.8, 'Building the landmarks…'); await frame();
   const lmGroup = new THREE.Group(); lmGroup.name = 'landmarks'; scene.add(lmGroup);
   const buildingRec = (key) => { const b = world.buildings.find((q) => q.id === key || q.n === key); if (!b) return null; if (!b.ring) { b.ring = []; for (let i = 0; i < b.r.length; i += 2) b.ring.push([b.r[i] / 10, b.r[i + 1] / 10]); } return b; };
@@ -298,7 +300,7 @@ async function boot() {
     ducks.update(dt, Math.hypot(dubs.x - fx, dubs.z - fz) < 20);
     for (const f of lmUpdaters) f(dt, camera);
     sky.update(camera, dt);
-    terrain.update(camera);
+    terrain.update(camera); contactAO.update(camera);
     trees.culler.update(camera); props.userData.culler.update(camera); parking?.culler.update(camera);
     U.uCamPos.value.copy(camera.position);
     if (props.userData.glow) props.userData.glow.opacity = U.uNight.value;
