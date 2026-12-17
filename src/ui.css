@@ -275,5 +275,6 @@ button { font: inherit; color: #fff; cursor: pointer; }
 @media (pointer: coarse) and (orientation: portrait) {
   #banner { top: calc(36% + var(--safe-t)); }
   #hud:has(#mg.on) #banner { top: calc(41% + var(--safe-t)); } /* below a two-line mini-game readout */
+  #hud:has(#mg.wide.on) #waypoint { left: calc(18px + var(--safe-l)); transform: none; text-align: left; margin-top: 46px; } /* the to-do's free spot, clear of the clue card */
   #todo { max-height: calc(36vh - 66px); overflow: hidden; }
 }

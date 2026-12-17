@@ -3,10 +3,12 @@
 //  fetch  — Fetch frenzy: as many ball returns from Dubs as you can in 60 seconds.
 //  coffee — Coffee run: pick up an order at a café on the Ave and deliver it on campus before it goes cold.
 //  hunt   — Campus scavenger hunt (hunt.js): riddles about real landmarks, relaxed (no timer) or timed.
+//  walk   — Dubs walk (dubswalk.js): Rainier Vista to the Quad with Dubs off the leash; keep him close.
 // Start from the planner (J), or press E at an Ave café for a coffee run. Timers pause while a panel is open.
 // Games in EXT live in their own modules and implement start/update/end/render (+ optional hint, onEvent, modes).
 import { input } from './input.js';
 import { HUNT } from './hunt.js';
+import { WALK } from './dubswalk.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -20,7 +22,7 @@ export const GAMES = {
   fetch: { name: 'Fetch frenzy', icon: '🎾', blurb: 'Throw the ball and get as many returns from Dubs as you can in 60 seconds.' },
   coffee: { name: 'Coffee run', icon: '☕', blurb: 'Pick up an order at a café on the Ave and deliver it on campus before it goes cold.' },
 };
-const EXT = { hunt: HUNT };
+const EXT = { hunt: HUNT, walk: WALK };
 for (const [k, X] of Object.entries(EXT)) GAMES[k] = X;
 export const FETCH_GOAL = 7;
 const FETCH_TIME = 60;
@@ -145,6 +147,7 @@ export class MiniGames {
   }
   end(win, silent = false) {
     const C = this.cur, g = this.g, A = this.acts; this.cur = null;
+    EXT[C.kind]?.stop?.(this, C);
     if (g.waypoint && (C.hall || C.to || C.cafe || C.wp) && [C.hall, C.to?.n, C.cafe?.n, C.wp].includes(g.waypoint.name)) g.waypoint = null;
     this.render();
     if (silent) return;

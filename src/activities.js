@@ -229,6 +229,7 @@ const GAME_TASKS = [
   { k: 'fetch', n: 1, text: `Get ${FETCH_GOAL} fetches from Dubs in a minute` },
   { k: 'coffee', n: 1, text: 'Deliver a hot coffee from the Ave' },
   { k: 'hunt', n: 1, text: 'Solve a campus scavenger hunt' },
+  { k: 'walk', n: 1, text: 'Take Dubs for a walk to the Quad' },
 ];
 const PTS = 100, ALL_BONUS = 250;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
