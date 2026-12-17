@@ -64,8 +64,11 @@ export class Post {
   setEra(era, lines) { this.era = era; this.lines = lines; this.resize(); }
   resize() {
     const w = this.r.domElement.clientWidth || innerWidth, h = this.r.domElement.clientHeight || innerHeight;
-    const lines = Math.max(200, Math.round(Math.min(this.lines * this.scale, h * Math.min(devicePixelRatio, 2))));
-    const iw = Math.round(lines * w / h), ih = lines;
+    // 'lines' is the era's resolution along the SHORT side of the screen, so a portrait phone gets the same pixel
+    // budget as landscape (it used to apply to the height: 207x448 in portrait, very chunky).
+    const short = Math.min(w, h), dpr = Math.min(devicePixelRatio, 2);
+    const n = Math.max(200, Math.round(Math.min(this.lines * this.scale, short * dpr)));
+    const iw = Math.round(n * w / short), ih = Math.round(n * h / short);
     this.iw = iw; this.ih = ih;
     this.scene.setSize(iw, ih);
     const bw = Math.max(16, iw >> 2), bh = Math.max(16, ih >> 2);
