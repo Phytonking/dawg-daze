@@ -30,6 +30,8 @@ vec3 atlas(float id, vec2 uv){
   vec2 duvx = dFdx(uv) * (120.0/128.0) / vec2(4.0, 2.0), duvy = dFdy(uv) * (120.0/128.0) / vec2(4.0, 2.0);
   return textureGrad(uAtlas, (t + f) / vec2(4.0, 2.0), duvx, duvy).rgb;
 }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(ihash(i), ihash(i + vec2(1.0, 0.0)), f.x), mix(ihash(i + vec2(0.0, 1.0)), ihash(i + vec2(1.0, 1.0)), f.x), f.y); }
 void main(){
   float u = vUVv.x, v = vUVv.y, L = vUVv.z;
   float floorH = vF.x, winW = vF.y, bay = vF.z, tile = vF.w;
@@ -47,6 +49,10 @@ void main(){
   }
   vec3 col = wall;
   float emit = 0.0;
+  // weathering mottle (every material) and, up close, a fine grain so brick/stone/concrete don't go flat
+  float camD = distance(vW, uCamPos), nearK = 1.0 - smoothstep(10.0, 40.0, camD);
+  col *= 0.93 + 0.13 * (vnoise(vec2(u, v) * 0.42 + seed * 17.0) * 0.65 + vnoise(vec2(u * 1.3, v * 2.1) + seed * 5.0) * 0.35);
+  if (nearK > 0.0) col *= 1.0 + (ihash(floor(vec2(u, v) * 22.0) + seed * 3.0) - 0.5) * 0.11 * nearK;
   // base course and cornice
   float isBase = step(v, 0.7);
   float isCornice = step(H - 0.55, v);
@@ -55,7 +61,7 @@ void main(){
   float fi = floor(v / floorH), fv = fract(v / floorH);
   float bi = floor(u / bay), bu = fract(u / bay);
   bool inside = u > 0.0 && u < L && v > 0.8 && v < H - 0.9 && !(wstyle > 4.5 && !(ground > 0.5 && v < 4.3));
-  float win = 0.0, frame = 0.0, surround = 0.0;
+  float win = 0.0, frame = 0.0, surround = 0.0, wy01 = 0.0, sillStreak = 0.0;
   if (inside) {
     float y0 = 0.30, y1 = 0.84, hw = winW * 0.5;
     if (wstyle > 1.5 && wstyle < 2.5) { y0 = 0.16; y1 = 0.9; }             // tall gothic
@@ -71,6 +77,9 @@ void main(){
       float sill = step(0.5 - hw - 0.15, bu) * step(bu, 0.5 + hw + 0.15) * step(y0 - 0.16, fv) * step(fv, y0 - 0.05);
       surround = max(sx * sy * (1.0 - fx * fy), sill);
     }
+    wy01 = clamp((fv - y0) / (y1 - y0), 0.0, 1.0);
+    // dirty runoff streaks washing down from each sill
+    if (wstyle < 2.5 && ground < 0.5) { float below = y0 - 0.05 - fv; sillStreak = step(abs(bu - 0.5), hw + 0.06) * step(0.0, below) * (1.0 - smoothstep(0.0, 0.3 + 0.25 * ihash(vec2(bi, fi + seed)), below)) * step(0.35, ihash(vec2(floor(bu * 14.0) + bi * 14.0, fi + seed * 3.0))); }
     if (wstyle > 2.5 && wstyle < 3.5) { float mull = step(fract(u / 1.6), 0.06); float span = step(fv, 0.16); win = clamp(1.0 - mull - span, 0.0, 1.0); frame = mull * (1.0 - span); surround = span; }
     // tall gothic: pointed head via a narrowing at the top of the opening
     if (wstyle > 1.5 && wstyle < 2.5) { float top = smoothstep(0.75, 0.9, fv); win *= step(abs(bu - 0.5), hw * (1.0 - top * 0.9)); }
@@ -96,6 +105,11 @@ void main(){
   col = mix(col, vSur.r >= 0.0 ? vSur : (wstyle > 2.5 && wstyle < 3.5 ? trim * 0.9 : col), surround);
   col = mix(col, (vFrm.r >= 0.0 ? vFrm : trim) * 0.95, frame);
   if (vFin.a > 0.0 && v > 0.9 && v < H - 0.3) { float fp = fract(u / vFin.a); float fin = step(fp, 0.22); col = mix(col, vFin.rgb, fin); win *= 1.0 - fin; }
+  // weathering: splash-back grime at the foot, runoff streaks from the cornice line, streaks under sills
+  float sc = ihash(vec2(floor(u * 1.6), seed * 11.0));
+  float runoff = smoothstep(0.6, 1.0, sc) * exp(-max(H - 0.6 - v, 0.0) / (1.5 + 5.0 * ihash(vec2(floor(u * 1.6), seed + 2.0))));
+  float splash = (1.0 - smoothstep(0.0, 1.4, v)) * (0.55 + 0.45 * vnoise(vec2(u * 0.9, seed * 7.0)));
+  col *= 1.0 - clamp(0.11 * splash + 0.12 * runoff * (1.0 - isCornice) + 0.10 * sillStreak, 0.0, 0.24) * (1.0 - win);
   // glass: dark tinted, slight sky gradient
   vec3 V = normalize(vW - uCamPos);
   float fres = pow(1.0 - abs(dot(V, vN)), 2.0);
@@ -106,6 +120,16 @@ void main(){
   float shop = ground > 0.5 && v < 3.3 ? 1.0 : 0.0;
   emit = win * max(lit, shop) * uNight;
   if (wstyle > 2.5 && wstyle < 3.5) glass = mix(glass, horizonColor(V) * 0.9 + vec3(0.02, 0.03, 0.05), 0.42) * (0.92 + 0.12 * ihash(vec2(bi, fi + seed * 3.0)));
+  else if (shop < 0.5) { // daytime pane variety: blinds part-way down, the odd sky-mirror pane, a few offices lit inside
+    float wh = ihash(vec2(bi * 1.7 + seed * 5.0, fi * 3.1 + seed));
+    float drop = wh < 0.3 ? mix(0.2, 0.95, ihash(vec2(bi + seed, fi * 7.0 + 1.0))) : 0.0;
+    vec3 blind = ihash(vec2(seed, 3.0)) < 0.5 ? vec3(0.80, 0.76, 0.66) : vec3(0.70, 0.73, 0.76);
+    blind *= 0.8 - 0.1 * step(0.5, fract(wy01 * 14.0)) * (1.0 - smoothstep(20.0, 70.0, camD));
+    glass = mix(glass, blind * mix(0.75, 1.05, lit * uNight), step(1.0 - drop, wy01) * (1.0 - 0.6 * gd));
+    if (wh > 0.88) glass = mix(glass, horizonColor(reflect(V, vN)) * 0.95, 0.55 * (1.0 - uNight));
+    else if (wh > 0.6 && wh < 0.68) glass += vec3(0.07, 0.08, 0.075) * (1.0 - uNight) * (1.0 - gd);
+    glass *= 0.86 + 0.28 * ihash(vec2(bi + seed * 3.0, fi + 11.0));
+  }
   col = mix(col, glass, win);
   vec3 c = col * vL;
   // ambient occlusion at the foot of walls
