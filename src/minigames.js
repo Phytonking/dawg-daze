@@ -40,6 +40,16 @@ export class MiniGames {
   get active() { return this.cur?.kind || null; }
   pos() { return this.g.player.pos; }
   dist(a) { const p = this.pos(); return Math.hypot(a.x - p.x, a.z - p.z); }
+  // Walking-route length over the path network (falls back to 1.45x straight line). Timers use this, not crow-flies
+  // distance: campus routes detour 1.4x on average and up to ~1.8x around buildings and hills.
+  route(x0, z0, x1, z1) {
+    const nav = this.g.nav, D = Math.hypot(x1 - x0, z1 - z0);
+    try {
+      const a = nav.nearest(x0, z0, 60), b = nav.nearest(x1, z1, 90), p = nav.path(a, b);
+      if (p && p.length > 1) { let L = Math.hypot(nav.x[p[0]] - x0, nav.z[p[0]] - z0) + Math.hypot(x1 - nav.x[p[p.length - 1]], z1 - nav.z[p[p.length - 1]]); for (let i = 1; i < p.length; i++) L += Math.hypot(nav.x[p[i]] - nav.x[p[i - 1]], nav.z[p[i]] - nav.z[p[i - 1]]); return Math.max(L, D); }
+    } catch { /* */ }
+    return D * 1.45;
+  }
   // reached a building: within a few metres of one of its walls (the waypoint target is its centre)
   atBuilding(name) { const p = this.pos(), nb = this.g.spatial.nearestBuilding(p.x, p.z, 9); return !!nb && this.g.world.buildings[nb.bi].n === name; }
   nearCafe() { return this.cafes.find((c) => this.dist(c) < 14) || null; }
@@ -53,7 +63,7 @@ export class MiniGames {
       let pool = halls.filter((h) => h.d > 120 && h.d < 450);
       if (!pool.length) pool = halls.sort((a, b) => a.d - b.d).slice(1, 4);
       const h = pick(pool), c = this.acts.courseAt(h.n);
-      const t = Math.ceil(h.d * 1.35 / 6 + 14);
+      const p = this.pos(), t = Math.ceil(this.route(p.x, p.z, h.x, h.z) / 6 + 12); // sprint is 7.2 m/s: ~20% slack + 12 s
       this.cur = { kind, hall: h.n, code: c?.code || 'Lecture', t, t0: t };
       g.waypoint = { x: h.x, z: h.z, name: h.n };
       g.ui.banner(`Beat the bell · ${t} s`, `${this.cur.code} · ${h.n}`);
@@ -81,7 +91,7 @@ export class MiniGames {
     let pool = drops.filter((b) => b.d > 150 && b.d < 650); if (!pool.length) pool = drops;
     const to = pick(pool);
     C.phase = 'deliver'; C.to = to; C.drink = pick(DRINKS); C.who = pick(WHO);
-    C.t0 = C.t = Math.ceil(to.d * 1.4 / 5.2 + 25); // seconds until it's cold
+    { const p = this.pos(); C.t0 = C.t = Math.ceil(this.route(p.x, p.z, to.x, to.z) / 5.4 + 22); } // seconds until it's cold (sprint 7.2 m/s, carrying a drink)
     g.waypoint = { x: to.x, z: to.z, name: to.n };
     g.ui.banner(`Order up · ${C.cafe.n}`, `${C.drink[0].toUpperCase() + C.drink.slice(1)} for ${C.who}`);
     g.ui.toast(`Deliver to ${to.n} before it goes cold`, 3.5);
