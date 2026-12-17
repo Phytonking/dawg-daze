@@ -227,6 +227,12 @@ button { font: inherit; color: #fff; cursor: pointer; }
 #planner .pl-games b { font-size: 15px; font-style: italic; }
 #planner .pl-games span { opacity: .75; line-height: 1.3; }
 #planner .pl-games em { font-style: normal; color: var(--gold); font-size: 11px; }
+#planner .pl-ach { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 6px; }
+#planner .pl-ach div { display: grid; grid-template-columns: 28px 1fr; column-gap: 6px; align-items: center; padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.2); font-size: 11.5px; opacity: .5; filter: grayscale(1); }
+#planner .pl-ach div.got { opacity: 1; filter: none; border-color: rgba(183,165,122,.6); background: rgba(183,165,122,.14); }
+#planner .pl-ach i { grid-row: span 2; font-style: normal; font-size: 20px; text-align: center; }
+#planner .pl-ach b { font-size: 13px; }
+#planner .pl-ach span { opacity: .75; line-height: 1.25; }
 #planner .pl-gm { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,.22); background: rgba(75,46,131,.4); font-size: 12px; }
 #planner .pl-gm div { display: flex; gap: 6px; margin-top: 4px; width: 100%; }
 #planner .pl-gm div button { flex: 1; padding: 6px 4px; border-radius: 7px; border: 1.5px solid rgba(183,165,122,.6); background: rgba(0,0,0,.25); font-size: 12px; font-weight: 700; align-items: center; }

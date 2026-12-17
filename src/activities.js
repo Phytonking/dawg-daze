@@ -4,6 +4,7 @@
 // The to-do list is rolled fresh each real day from a date seed and listens for game events (emit).
 import { PASSPORT } from './places.js';
 import { MiniGames, FETCH_GOAL } from './minigames.js';
+import { Achievements } from './achievements.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -253,6 +254,7 @@ export class Activities {
     }
     this.lec = null;
     this.mg = new MiniGames(game, this);
+    this.ach = new Achievements(this);
     this.renderTracker();
   }
 
@@ -293,8 +295,10 @@ export class Activities {
     }
     if (changed && !this.day.bonus && this.day.tasks.every((t) => t.have >= t.n)) {
       this.day.bonus = true; this.addHP(ALL_BONUS); setTimeout(() => this.g.ui.banner(`All done today · +${ALL_BONUS} bonus`, 'Husky of the Day'), 3400);
+      this.ach.check('allDone');
     }
     if (changed) { save('dd.todo', this.day); this.renderTracker(); }
+    this.ach.check(type, data);
   }
   addHP(n) { this.hp += n; save('dd.hp', this.hp); }
   get gpaText() { return this.gpa.n ? (this.gpa.sum / this.gpa.n).toFixed(2) : '—'; }
@@ -313,6 +317,7 @@ export class Activities {
       <div class="pl-stats"><div><b>${this.hp}</b><small>Husky Points</small></div><div><b>${this.gpaText}</b><small>GPA · ${this.gpa.n} lecture${this.gpa.n === 1 ? '' : 's'}</small></div></div>
       ${log.length ? `<div class="kick" style="margin-top:12px">Recent lectures</div><div class="pl-log">${log.map((l) => `<div><span>${esc(l.code)}</span><span>${l.c}/${PER_LECTURE}</span><b>${l.gp.toFixed(1)}</b></div>`).join('')}</div>` : ''}
       ${this.mg.html()}
+      ${this.ach.html()}
       ${this.scheduleHTML()}`;
     el.classList.remove('hidden'); g.ui.open = 'planner';
     el.querySelector('[data-close]').onclick = () => g.ui.closeAll();

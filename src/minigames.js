@@ -154,7 +154,7 @@ export class MiniGames {
     let pts = 0, later = false, data; // to-do credit lands after the result banner has been seen
     if (EXT[C.kind]) ({ pts = 0, later = false, data } = EXT[C.kind].end(this, C, win) || {});
     else if (C.kind === 'bell') {
-      if (win) { pts = 50 + Math.round(100 * C.t / C.t0); this.stats.bell++; g.ui.banner(`Made it with ${Math.ceil(C.t)} s to spare · +${pts} HP`, `${C.code} · ${C.hall}`); g.ui.toast('Press E at the doors to take your seat', 3.5); later = true; }
+      if (win) { pts = 50 + Math.round(100 * C.t / C.t0); this.stats.bell++; data = { left: Math.ceil(C.t) }; g.ui.banner(`Made it with ${Math.ceil(C.t)} s to spare · +${pts} HP`, `${C.code} · ${C.hall}`); g.ui.toast('Press E at the doors to take your seat', 3.5); later = true; }
       else g.ui.banner('The bell rang · doors closed', 'Late! Try again from the planner (J)');
     } else if (C.kind === 'fetch') {
       pts = C.n * 20; const best = C.n > this.stats.bestFetch; this.stats.bestFetch = Math.max(this.stats.bestFetch, C.n);
