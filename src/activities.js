@@ -245,6 +245,10 @@ export class Activities {
     }
     this.day = load('dd.todo', null);
     if (!this.day || this.day.date !== today()) this.rollDay();
+    else if (!this.day.tasks.some((t) => GAME_TASKS.some((q) => q.k === t.k))) { // lists rolled before mini-games existed
+      const q = GAME_TASKS[[...this.day.date].reduce((h, c) => h + c.charCodeAt(0), 0) % GAME_TASKS.length];
+      this.day.tasks.splice(2, 0, { ...q, have: 0 }); save('dd.todo', this.day);
+    }
     this.lec = null;
     this.mg = new MiniGames(game, this);
     this.renderTracker();
