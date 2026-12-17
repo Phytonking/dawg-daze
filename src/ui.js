@@ -166,7 +166,7 @@ export class UI {
       <div class="set-row"><span>Seattle drizzle</span>${seg('rain', ['0', '1'], ['Off', 'On'])}</div>
       <div class="set-row"><span>People</span>${seg('people', ['20', '50', '90'], ['Few', 'Some', 'Lots'])}</div>
       <div class="set-row"><span>Look sensitivity</span><input type="range" min="0.4" max="2" step="0.1" value="${s.sens}" id="sensr"></div>
-      <p style="font-size:12px;opacity:.6">Season and people changes rebuild trees/crowds. Map data © OpenStreetMap contributors (ODbL). Elevation: AWS Terrain Tiles (USGS 3DEP). Unofficial fan project.</p>
+      <p style="font-size:12px;opacity:.6">Season and people changes rebuild trees/crowds. Map data © OpenStreetMap contributors (ODbL). Elevation: AWS Terrain Tiles (USGS 3DEP). Campus tree inventory: University of Washington Facilities, Business Innovation &amp; Technology (BIT), used for educational purposes. Unofficial fan project.</p>
       ${back ? '<button class="btn" id="setback">Back</button>' : ''}`;
     el.classList.remove('hidden'); this.open = 'settings';
     el.querySelector('[data-close]').onclick = () => (back ? back() : this.closeAll());

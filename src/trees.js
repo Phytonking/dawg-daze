@@ -30,16 +30,28 @@ function crownGeo(kind) {
 }
 
 export function buildTrees(scene, world, spatial, quality, season = 'spring') {
-  const pts = { decid: [], conifer: [], cherry: [] };
+  const pts = { decid: [], conifer: [], cherry: [], everg: [] };
+  // UW campus tree inventory (UW Facilities BIT): real positions, types and heights. Where it has trees, the
+  // OSM trees, scattered groves and generated street trees are dropped so the campus isn't double-planted.
+  const uw = world.uwTrees || [], CELL = 30, uwCells = new Set();
+  const cellKey = (x, z) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+  for (let i = 0; i < uw.length; i += 5) {
+    const x = uw[i] / 10, z = uw[i + 1] / 10, kind = uw[i + 2], h = uw[i + 3] / 10, tint = uw[i + 4];
+    uwCells.add(cellKey(x, z));
+    if (spatial.buildingAt(x, z) >= 0) continue;
+    pts[['decid', 'conifer', 'cherry', 'everg'][kind] || 'decid'].push([x, z, h, tint + 1]);
+  }
+  const covered = (x, z) => { const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (uwCells.has(`${cx + a},${cz + b}`)) return true; return false; };
   // mapped trees
   for (let i = 0; i < world.trees.length; i += 4) {
     const x = world.trees[i] / 10, z = world.trees[i + 1] / 10, s = world.trees[i + 2], h = world.trees[i + 3];
-    if (spatial.buildingAt(x, z) >= 0) continue;
+    if (spatial.buildingAt(x, z) >= 0 || covered(x, z)) continue;
     (s === 1 ? pts.conifer : s === 2 ? pts.cherry : pts.decid).push([x, z, h || 0]);
   }
-  for (const [x, z, h] of (world.extraTrees || [])) pts.decid.push([x, z, h || 0]);
+  for (const [x, z, h] of (world.extraTrees || [])) if (!covered(x, z)) pts.decid.push([x, z, h || 0]);
   const r = rng(2024);
   const ok = (x, z, clear = 2) => {
+    if (covered(x, z)) return false;
     if (world.isWater && world.isWater(x, z)) return false;
     if (spatial.buildingAt(x, z) >= 0) return false;
     const nb = spatial.nearestBuilding(x, z, 4); if (nb) return false;
@@ -94,6 +106,7 @@ export function buildTrees(scene, world, spatial, quality, season = 'spring') {
     decid: { tex: leafCard(season === 'autumn' ? 'autumn' : season === 'winter' ? 'cherryBare' : 'decid'), h: [9, 22], w: 0.78 },
     conifer: { tex: leafCard('conifer'), h: [14, 30], w: 0.42 },
     cherry: { tex: leafCard(season === 'spring' ? 'cherry' : season === 'summer' ? 'decid' : 'cherryBare'), h: [7.5, 10], w: 1.75 },
+    everg: { tex: leafCard('decid'), h: [6, 14], w: 0.85 }, // madrone, holly, evergreen magnolia: leafy all year
   };
   const group = new THREE.Group(); group.name = 'trees';
   const trunkGeo = new THREE.CylinderGeometry(0.12, 0.2, 1, 5, 1, true).translate(0, 0.5, 0);
@@ -106,9 +119,9 @@ export function buildTrees(scene, world, spatial, quality, season = 'spring') {
     const mat = makeLit({ map: K.tex, alphaTest: 0.5, side: THREE.DoubleSide, vcol: true, flat: true, wind: true });
     const mesh = new THREE.InstancedMesh(crownGeo(kind), mat, list.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
-    list.forEach(([x, z, hTag], i) => {
+    list.forEach(([x, z, hTag, tint], i) => {
       const hr = hash2(x * 10, z * 10);
-      const h = hTag > 3 ? hTag : K.h[0] + (K.h[1] - K.h[0]) * (kind === 'decid' ? hr * hr * 0.6 + hr * 0.4 : hr); // most mid-size, a few big old planes/oaks
+      const h = hTag > 2 ? hTag : K.h[0] + (K.h[1] - K.h[0]) * (kind === 'decid' ? hr * hr * 0.6 + hr * 0.4 : hr); // most mid-size, a few big old planes/oaks
       const w = h * K.w * (0.85 + 0.3 * hash2(z * 7, x * 3));
       const y = ground(x, z);
       const trunkH = kind === 'conifer' ? h * 0.12 : kind === 'cherry' ? h * 0.2 : h * 0.3;
@@ -117,7 +130,10 @@ export function buildTrees(scene, world, spatial, quality, season = 'spring') {
       m.compose(p, q, s); mesh.setMatrixAt(i, m);
       const v = 0.82 + 0.3 * hash2(x * 3, z * 11);
       c.setRGB(v * (0.95 + 0.1 * hr), v, v * (0.95 + 0.1 * (1 - hr)));
-      if (kind === 'decid' && season !== 'winter') { const sp = hash2(x * 13 + 5, z * 17 + 9); // species mix: dark oaks, yellow-green maples/locusts, copper beech / red maple
+      if (kind === 'everg') c.setRGB(v * 0.66, v * 0.74, v * 0.62);
+      else if (kind === 'decid' && season !== 'winter' && tint) { // inventory species: 1 default, 2 dark (oak, elm, sycamore), 3 yellow-green (locust, birch, linden)
+        if (tint === 2) c.setRGB(v * 0.7, v * 0.76, v * 0.68); else if (tint === 3) c.setRGB(v * 1.1, v * 1.1, v * 0.8);
+      } else if (kind === 'decid' && season !== 'winter') { const sp = hash2(x * 13 + 5, z * 17 + 9); // species mix: dark oaks, yellow-green maples/locusts, copper beech / red maple
         if (sp < 0.07) c.setRGB(v * 0.62, v * 0.66, v * 0.62); else if (sp < 0.27) c.setRGB(v * 0.78, v * 0.86, v * 0.8); else if (sp < 0.42) c.setRGB(v * 1.12, v * 1.12, v * 0.78); }
       mesh.setColorAt(i, c);
       allTrunks.push(x, y, z, trunkH + 1.2, Math.max(0.8, w * 0.08));
