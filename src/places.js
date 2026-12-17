@@ -77,7 +77,7 @@ export function buildDestinations(world, nav, spatial) {
     if (b.bb === undefined) return;
     const name = b.n || '';
     if (/Library/.test(name) && b.c === 'uni') D.study.push({ name, node: bnode(b), bi: i, inside: true });
-    else if (b.c === 'uni' && /Hall|Center|Building|Laborator|Pavilion|Gallery|Museum/.test(name) && !/Medical|Clinic|Hospital|Roosevelt|Garage|Police|Utility|Facilities|Pavilion Pool/.test(name)) D.class.push({ name, node: bnode(b), bi: i, inside: true });
+    else if (b.c === 'uni' && /Hall|Center|Building|Laborator|Pavilion|Gallery|Museum/.test(name) && !/Medical|Clinic|Hospital|Roosevelt|Garage|Police|Utility|Facilities|Pavilion Pool|Storage|Safety|Disability|Plant|Substation|Warehouse/.test(name)) D.class.push({ name, node: bnode(b), bi: i, inside: true });
     if (b.c === 'dorm' || b.c === 'greek' || (b.c === 'apartments' && b.n) || b.c === 'apts_ave') D.home.push({ name: name || 'home', node: bnode(b), bi: i, inside: true });
   });
   for (const p of world.pois) {

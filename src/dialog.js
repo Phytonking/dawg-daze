@@ -70,11 +70,11 @@ export function answer(id, a, game) {
       const verb = GOALS[g.goal]?.verb || 'go to';
       const second = a.choices && a.choices[1];
       const where = g.dest.name === 'here' ? 'right here' : g.dest.name;
-      text = g.goal === 'class' ? `I've got class in ${g.dest.name} — ${g.why.replace(/^class in .* at /, 'it starts at ')}.`
+      text = g.goal === 'class' && g.cls ? `I've got ${g.cls.code}${g.cls.title ? ` (${g.cls.title})` : ''} in ${g.dest.name} — it starts at ${fmtHour(g.cls.t)}.`
         : g.dest.name === 'here' ? `Just hanging out right here — ${sayWhy(g, p, game)}.`
         : `I'm about to ${verb} ${where}. ${sayWhy(g, p, game).replace(/^./, (c) => c.toUpperCase())}.`;
       if (second) text += ` ${pick(['Kinda tempted to', 'Part of me wants to', 'Could also'], seed)} ${GOALS[second.goal]?.verb || 'go to'} ${second.dest.name} though.`;
-      if (g.goal === 'class' && g.score > 1.1) text += ` I'm gonna be late!`;
+      if (g.goal === 'class' && a.hurry) text += ` I'm gonna be late!`;
       break;
     }
     case 'food': {
@@ -141,5 +141,5 @@ export function mindView(a) {
   const N = a.p.needs;
   const bars = [['Hunger', N.hunger], ['Energy', N.energy], ['Social', N.social], ['Study', N.study], ['Fun', N.fun]];
   const top = (a.choices || []).slice(0, 4).map((c) => ({ label: `${GOALS[c.goal]?.verb || c.goal} ${c.dest.name}`, score: c.score }));
-  return { bars, top, classes: a.p.classes.map((c) => `${fmtHour(c.t)} ${c.where.name}`) };
+  return { bars, top, classes: a.p.classes.map((c) => `${fmtHour(c.t)} ${c.code ? c.code + ' · ' : ''}${c.where.name}`) };
 }

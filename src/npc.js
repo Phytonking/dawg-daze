@@ -4,14 +4,29 @@
 // "why are you doing that?" and see the reasoning.
 import * as THREE from 'three';
 import { rng, hash2 } from './shared.js';
-import { ground } from './data.js';
+import { ground, proj } from './data.js';
 import { Crowd, humanGeometry } from './character.js';
+import { COURSES } from './activities.js';
 
 const FIRST = ['Aiden', 'Maya', 'Jun', 'Priya', 'Lucas', 'Sofia', 'Kai', 'Emma', 'Noah', 'Ava', 'Ethan', 'Mei', 'Omar', 'Hana', 'Diego', 'Zoe', 'Liam', 'Isla', 'Arjun', 'Chloe', 'Mateo', 'Nora', 'Ben', 'Lily', 'Sam', 'Grace', 'Theo', 'Ruby', 'Leo', 'Jade', 'Max', 'Ivy', 'Eli', 'Anya', 'Finn', 'Yuna', 'Malik', 'Tess', 'Ravi', 'Elena', 'Kenji', 'Amara', 'Jonah', 'Sana', 'Cole', 'Lena', 'Tariq', 'Mina', 'Owen', 'Rosa'];
 const LAST = ['Nguyen', 'Kim', 'Patel', 'Smith', 'Garcia', 'Chen', 'Johnson', 'Lee', 'Brown', 'Wang', 'Martinez', 'Singh', 'Tanaka', 'Davis', 'Lopez', 'Wilson', 'Park', 'Anderson', 'Ali', 'Thomas', 'Moore', 'Hernandez', 'Liu', 'Young', 'Wright', 'Scott', 'Ito', 'Green', 'Baker', 'Adams'];
 const MAJORS = ['Computer Science', 'Informatics', 'Biology', 'Psychology', 'Business', 'Mechanical Engineering', 'Economics', 'Communication', 'Political Science', 'Nursing', 'Environmental Science', 'Art', 'Music', 'Statistics', 'Neuroscience', 'Architecture', 'Aquatic & Fishery Sciences', 'English', 'Bioengineering', 'Atmospheric Sciences'];
 const YEARS = ['freshman', 'sophomore', 'junior', 'senior', 'grad student'];
 export const ROLES = ['student', 'student', 'student', 'student', 'student', 'student', 'student', 'student', 'staff', 'professor', 'tourist', 'local'];
+
+// Department prefixes for classes in halls without a lecture game (real UW curriculum abbreviations)
+const DEPT = { 'Computer Science': 'CSE', Informatics: 'INFO', Biology: 'BIOL', Psychology: 'PSYCH', Business: 'B A', 'Mechanical Engineering': 'M E', Economics: 'ECON', Communication: 'COM',
+  'Political Science': 'POL S', Nursing: 'NURS', 'Environmental Science': 'ENVIR', Art: 'ART', Music: 'MUSIC', Statistics: 'STAT', Neuroscience: 'NEURO', Architecture: 'ARCH',
+  'Aquatic & Fishery Sciences': 'FISH', English: 'ENGL', Bioengineering: 'BIOE', 'Atmospheric Sciences': 'ATM S' };
+// Class rhythm: lectures start on the half hour and run 50 minutes, so halls pour out at :20 and fill again by :30.
+export const CLASS_LEN = 50 / 60;
+const COURSE_HALLS = new Set(COURSES.map((c) => c.hall));
+/** signed difference a - b in hours, wrapped to [-12, 12) */
+const hdiff = (a, b) => ((a - b + 36) % 24) - 12;
+/** the course that meets in a hall at a given hour; same rotation as Activities.schedule() */
+export function courseIn(hall, hour) { const cs = COURSES.filter((c) => c.hall === hall); return cs.length ? cs[Math.floor(hour) % cs.length] : null; }
+// University Way NE ("the Ave"): busy late into the night
+const [AVE_X, AVE_Z0] = proj(47.6550, -122.31310), [, AVE_Z1] = proj(47.6685, -122.31310);
 
 const NEED_RATES = { hunger: 0.075, energy: -0.045, social: 0.05, study: 0.06, fun: 0.05 }; // per game hour
 
@@ -33,9 +48,16 @@ function makePersona(id, D, nav) {
     x: 0, z: 0, active: false, lastHour: 0,
   };
   if (role === 'student' && D.class.length) {
-    const n = 2 + Math.floor(r() * 3);
+    // 3-5 lectures a day on the half hour; most in the halls that host the lecture game, so their course codes match the planner
+    const n = 3 + Math.floor(r() * 3);
     const slots = [8.5, 9.5, 10.5, 11.5, 12.5, 13.5, 14.5, 15.5, 16.5];
-    for (let k = 0; k < n; k++) p.classes.push({ t: slots[Math.floor(r() * slots.length)], where: D.class[Math.floor(r() * D.class.length)] });
+    const halls = D.class.filter((d) => COURSE_HALLS.has(d.name));
+    for (let k = 0; k < n; k++) {
+      const t = slots[Math.floor(r() * slots.length)]; if (p.classes.some((c) => c.t === t)) continue;
+      const where = halls.length && r() < 0.7 ? halls[Math.floor(r() * halls.length)] : D.class[Math.floor(r() * D.class.length)];
+      const c = courseIn(where.name, t);
+      p.classes.push({ t, where, code: c ? c.code : `${DEPT[p.major] || 'GEN ST'} ${100 + Math.floor(r() * 4) * 100 + Math.floor(r() * 9) * 10 + (r() < 0.5 ? 1 : 0)}`, title: c?.title });
+    }
     p.classes.sort((a, b) => a.t - b.t);
   }
   if (role === 'professor' || role === 'staff') p.work = D.class[Math.floor(r() * D.class.length)];
@@ -79,6 +101,7 @@ export class NPCs {
     this.r = rng(777);
     this.purpleFriday = new Date().getDay() === 5;
     this.LOOK = opts.LOOKS;
+    this.rate = 1 / 60; // game hours per real second (smoothed): 1/60 on the fast clock, 1/3600 real time, 0 frozen
   }
   saveRapport() {
     const s = {}; for (const p of this.pool) if (p.met) s[p.id] = { r: p.rapport, m: p.met };
@@ -104,17 +127,15 @@ export class NPCs {
     };
     const distPen = (dist) => 1 / (1 + dist / 280);
     const day = hour > 7 && hour < 22;
-    const meal = Math.max(Math.exp(-((hour - 12.2) ** 2) / 1.2), Math.exp(-((hour - 18.5) ** 2) / 1.5), 0.6 * Math.exp(-((hour - 8.5) ** 2) / 0.8));
+    const lateNight = hour >= 21 || hour < 2 ? 0.5 + 0.5 * T.nightOwl : 0; // late-night teriyaki / pho on the Ave
+    const meal = Math.max(lateNight, Math.exp(-((hour - 12.2) ** 2) / 1.2), Math.exp(-((hour - 18.5) ** 2) / 1.5), 0.6 * Math.exp(-((hour - 8.5) ** 2) / 0.8));
     // eat
     { const fav = p.favFood.length && this.r() < 0.5 ? { d: p.favFood[Math.floor(this.r() * p.favFood.length)], dist: 0 } : near(this.D.eat, 8);
       if (fav) { const dist = Math.hypot(this.nav.x[fav.d.node] - px, this.nav.z[fav.d.node] - pz);
         const s = Math.pow(N.hunger, 1.4) * (0.6 + 0.8 * meal) * (0.7 + 0.5 * T.foodie) * (0.6 + 0.4 * distPen(dist));
         out.push({ goal: 'eat', dest: fav.d, score: s, why: `hunger ${Math.round(N.hunger * 100)}%${meal > 0.5 ? ', it\'s mealtime' : ''}${p.favFood.includes(fav.d) ? ', a favourite spot' : ''}` }); } }
-    // class (students): urgent when one starts within the next hour
-    if (p.role === 'student') for (const c of p.classes) {
-      const until = c.t - hour;
-      if (until > -0.2 && until < 1.0) { out.push({ goal: 'class', dest: c.where, score: 1.4 - until * 0.6, why: `class in ${c.where.name} at ${fmtHour(c.t)}` }); break; }
-    }
+    // class (students): trumps everything once it's time to leave for it (see classDue)
+    if (p.role === 'student') { const c = this.classDue(p, hour, px, pz); if (c) out.push({ goal: 'class', dest: c.where, cls: c, score: 1.6 - Math.max(0, hdiff(c.t, hour)) * 0.3, why: `${c.code} in ${c.where.name} at ${fmtHour(c.t)}` }); }
     if ((p.role === 'professor' || p.role === 'staff') && p.work && hour > 8 && hour < 17) out.push({ goal: 'work', dest: p.work, score: 0.75, why: `work hours (${fmtHour(8)}–${fmtHour(17)})` });
     // study
     if (p.role === 'student') { const lib = near(this.D.study, 5); if (lib) {
@@ -139,6 +160,18 @@ export class NPCs {
     return out;
   }
 
+  /** walking time to a class in game hours (depends on the clock speed), plus a few minutes' margin */
+  lead(c, px, pz) { const d = Math.hypot(this.nav.x[c.where.node] - px, this.nav.z[c.where.node] - pz) * 1.3; return Math.min(0.75, Math.max(5 / 60, d / 1.3 * this.rate * 1.15 + 3 / 60)); }
+  /** the class a student should be heading to now: from when they need to leave until 15 min after it starts */
+  classDue(p, hour, px, pz) {
+    for (const c of p.classes) { const until = hdiff(c.t, hour); if (until > -0.25 && until < this.lead(c, px, pz)) return c; }
+    return null;
+  }
+  /** the class a student is sitting in right now (started, not over) */
+  inSession(p, hour) { for (const c of p.classes) { const s = hdiff(hour, c.t); if (s >= 0 && s < CLASS_LEN) return c; } return null; }
+  /** how close the player is to the Ave (m) */
+  aveDist(x, z) { return z < AVE_Z1 ? Math.hypot(x - AVE_X, z - AVE_Z1) : z > AVE_Z0 ? Math.hypot(x - AVE_X, z - AVE_Z0) : Math.abs(x - AVE_X); }
+
   spawn(p, px, pz, nearPlayer) {
     const node = nearPlayer ? this.nav.randomNear(px, pz, 180, this.r) : this.nav.nearest(p.x, p.z, 200);
     if (node < 0) return null;
@@ -158,7 +191,7 @@ export class NPCs {
     let pick = a.choices[0];
     if (a.goal && a.choices.length) { const cur = a.choices.find((c) => c.goal === a.goal.goal); if (cur && cur.score > pick.score * 0.85 && a.state === 'walk') pick = cur; }
     // a pinch of noise among the top two
-    if (a.choices.length > 1 && this.r() < 0.15) pick = a.choices[1];
+    if (a.choices.length > 1 && pick.goal !== 'class' && this.r() < 0.15) pick = a.choices[1];
     if (!pick) return;
     a.goal = pick;
     const path = this.nav.path(a.node, pick.dest.node);
@@ -177,10 +210,13 @@ export class NPCs {
     a.hidden = !!inside;
     a.pose = !inside && (g.goal === 'relax' || g.goal === 'social') && this.r() < 0.5 ? 1 : 0;
     a.timer = inside ? 40 + this.r() * 120 : 25 + this.r() * 50; // real seconds
+    a.until = g.goal === 'class' && g.cls ? g.cls.t + CLASS_LEN : null; // in class until the bell (game hours), whatever the clock speed
+    a.hurry = false;
   }
 
   update(dt, hour, gameDt, player, game) {
     const px = player.pos.x, pz = player.pos.z;
+    if (dt > 0) this.rate += (Math.min(gameDt / dt, 0.1) - this.rate) * Math.min(1, dt * 2);
     // needs drift (game hours)
     for (const a of this.agents) { const N = a.p.needs; for (const k in NEED_RATES) N[k] = Math.max(0, Math.min(1, N[k] + NEED_RATES[k] * gameDt * (k === 'energy' && a.state === 'dwell' && a.goal && a.goal.goal === 'home' ? -3 : 1))); }
     // despawn far, spawn near
@@ -188,20 +224,34 @@ export class NPCs {
       const a = this.agents[i];
       if (Math.hypot(a.x - px, a.z - pz) > game.npcRadius * 1.5 && !a.following) { a.p.x = a.x; a.p.z = a.z; a.p.active = false; this.agents.splice(i, 1); }
     }
-    const hN = hour;
-    const dens = hN >= 7 && hN < 21 ? 1 : hN >= 21 ? 0.55 : hN < 2 ? 0.35 : 0.15;
+    // campus empties out at night; the Ave keeps going until bars and teriyaki close
+    const hN = hour, ave = this.aveDist(px, pz) < 120;
+    let dens = hN >= 7 && hN < 21 ? 1 : hN >= 21 && hN < 22 ? 0.6 : hN >= 22 ? 0.35 : hN < 2 ? 0.2 : hN < 6 ? 0.08 : 0.5;
+    if (ave && (hN >= 21 || hN < 2)) dens = Math.max(dens, 0.8); else if (ave && hN < 6) dens = Math.max(dens, 0.3);
     const want = Math.max(4, Math.round(this.max * dens));
-    if (this.agents.length > want) {
+    // students sitting in a lecture are indoors: they count half, so the halls fill up while the paths stay lively
+    let hid = 0; for (const a of this.agents) if (a.until != null && a.hidden) hid++;
+    if (this.agents.length - hid * 0.5 > want + 1) {
       // retire the farthest non-following agent
       let far = null, fd = -1; for (const a of this.agents) { if (a.following || a.talking) continue; const d = Math.hypot(a.x - px, a.z - pz); if (d > fd) { fd = d; far = a; } }
       if (far && fd > 60) { far.p.x = far.x; far.p.z = far.z; far.p.active = false; this.agents.splice(this.agents.indexOf(far), 1); }
     }
     let tries = 0;
-    while (this.agents.length < want && tries++ < 6) {
+    while (this.agents.length - hid * 0.5 < want && tries++ < 6) {
       const free = this.pool.filter((p) => !p.active);
       if (!free.length) break;
       // prefer personas whose last known spot is near; else spawn near the player
       const p = free[Math.floor(this.r() * free.length)];
+      // a student whose lecture is on right now is in that hall: spawn them inside if it is near (they pour out at :20), else skip
+      const sess = p.role === 'student' ? this.inSession(p, hour) : null;
+      if (sess) {
+        const hx = this.nav.x[sess.where.node], hz = this.nav.z[sess.where.node];
+        if (Math.hypot(hx - px, hz - pz) > game.npcRadius) continue;
+        p.x = hx; p.z = hz; const a = this.spawn(p, px, pz, false); if (!a) continue;
+        a.goal = { goal: 'class', dest: sess.where, cls: sess, score: 1.5, why: `${sess.code} in ${sess.where.name} at ${fmtHour(sess.t)}` };
+        a.state = 'dwell'; a.hidden = true; a.until = sess.t + CLASS_LEN; a.timer = 1e9; this.agents.push(a); continue;
+      }
+      if (this.agents.length - hid * 0.5 >= want) break;
       const nearSaved = p.x || p.z ? Math.hypot(p.x - px, p.z - pz) < game.npcRadius : false;
       const a = this.spawn(p, px, pz, !nearSaved);
       if (a) {
@@ -217,10 +267,21 @@ export class NPCs {
       a.extra += dt;
       if (a.following) { this.followPlayer(a, dt, player); continue; }
       if (a.talking) { a.stride *= 0.8; a.pose = 2; const dx = px - a.x, dz = pz - a.z; a.yaw = turn(a.yaw, Math.atan2(dx, dz), dt * 6); continue; }
+      // students keep an eye on the clock: once it's time to leave for a lecture they drop what they're doing
+      if (a.p.role === 'student' && a.until == null && (a.clsChk = (a.clsChk ?? this.r()) - dt) <= 0) {
+        a.clsChk = 0.8 + this.r() * 0.4;
+        if (a.goal?.goal !== 'class' && this.classDue(a.p, hour, a.x, a.z)) { a.hidden = false; a.pose = 0; this.decide(a, hour, game); }
+        if (a.goal?.goal === 'class' && a.goal.cls && a.state === 'walk') {
+          const c = a.goal.cls, d = Math.hypot(this.nav.x[c.where.node] - a.x, this.nav.z[c.where.node] - a.z) * 1.3;
+          a.hurry = hdiff(c.t, hour) < Math.min(0.12, d / 1.3 * this.rate + 2 / 60); // the bell is about to go and they're not there: jog
+          if (hdiff(hour, c.t) > 0.25) { a.hurry = false; a.rethink = 0; } // too late now; skip it
+        }
+      }
       if (a.state === 'idle') { a.timer -= dt; if (a.timer <= 0) this.decide(a, hour, game); a.stride *= 0.9; continue; }
       if (a.state === 'dwell') {
         a.timer -= dt; a.stride *= 0.9;
-        if (a.timer <= 0) { a.hidden = false; a.pose = 0; this.decide(a, hour, game); }
+        if (a.until != null && hdiff(hour, a.until) >= 0) { a.until = null; a.timer = 0; a.hurry = false; } // the bell: lecture's out
+        if (a.timer <= 0 && a.until == null) { a.hidden = false; a.pose = 0; this.decide(a, hour, game); }
         // idle chatting with neighbours outside
         if (!a.hidden && a.goal && (a.goal.goal === 'social') && a.pose === 0) a.pose = 2;
         continue;
@@ -250,7 +311,7 @@ export class NPCs {
           if (a.pi >= a.path.length) { this.arrive(a); continue; }
           continue;
         }
-        const sp = a.speed * (a.goal && a.goal.goal === 'class' && a.goal.score > 1.1 ? 1.6 : 1) * (game && game.rain > 0 ? 1.15 : 1); // brisker in drizzle
+        const sp = a.speed * (a.hurry ? 1.75 : 1) * (game && game.rain > 0 ? 1.15 : 1); // late for class: jog; brisker in drizzle
         a.yaw = turn(a.yaw, Math.atan2(dx, dz), dt * 5);
         let mx = Math.sin(a.yaw) * sp * dt, mz = Math.cos(a.yaw) * sp * dt;
         // separation from player and neighbours
