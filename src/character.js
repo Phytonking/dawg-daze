@@ -18,6 +18,15 @@ function addSphere(B, r, cx, cy, cz, bone, slot, ws = 7, hs = 5, phiLen = Math.P
   const p = g.attributes.position, n = g.attributes.normal;
   for (let i = 0; i < p.count; i++) { B.pos.push(p.getX(i) + cx, p.getY(i) * sy + cy, p.getZ(i) + cz); B.nrm.push(n.getX(i), n.getY(i), n.getZ(i)); B.bone.push(bone); B.slot.push(slot); }
 }
+// open cone (umbrella canopy): outer shell plus a reversed inner shell so it reads from below too
+function addCanopy(B, r, h, cx, cy, cz, bone, slot) {
+  const g = new THREE.ConeGeometry(r, h, 8, 1, true).toNonIndexed();
+  const p = g.attributes.position, n = g.attributes.normal;
+  for (const flip of [false, true]) for (let i = 0; i < p.count; i++) {
+    const v = flip ? i - (i % 3) + [0, 2, 1][i % 3] : i;
+    B.pos.push(p.getX(v) + cx, p.getY(v) + cy - (flip ? 0.01 : 0), p.getZ(v) + cz); B.nrm.push(flip ? -n.getX(v) : n.getX(v), flip ? 0.6 : n.getY(v), flip ? -n.getZ(v) : n.getZ(v)); B.bone.push(bone); B.slot.push(slot);
+  }
+}
 function finish(B) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3));
@@ -40,6 +49,8 @@ export function humanGeometry() {
   addBox(B, 0.29, 0.16, 0.06, 0, 1.62, -0.11, 1, 6);
   addSphere(B, 0.145, 0, 1.71, -0.01, 1, 7, 8, 4, Math.PI * 0.5, 1.15); // beanie (slot 7, optional)
   addBox(B, 0.27, 0.04, 0.27, 0, 1.70, 0, 1, 7);            // folded cuff
+  addBox(B, 0.025, 1.12, 0.025, 0.26, 1.52, 0.30, 0, 9);      // umbrella pole (slot 9 = umbrella, optional; rides the torso)
+  addCanopy(B, 0.62, 0.26, 0.16, 2.18, 0.14, 0, 9);
   for (const s of [-1, 1]) {
     const bone = s < 0 ? 2 : 3;
     addBox(B, 0.10, 0.30, 0.11, s * 0.255, 1.32, 0, bone, 2);   // upper arm (sleeve)
@@ -98,7 +109,7 @@ const VS = /* glsl */`
 ${GLSL_COMMON}
 attribute vec2 aBS;
 attribute vec4 aAnim;   // phase, stride(0..1), pose, talk/extra
-attribute vec3 aStyle;  // long hair, beanie, backpack (0/1)
+attribute vec4 aStyle;  // long hair, beanie, backpack, umbrella (0/1)
 attribute vec3 aC0; attribute vec3 aC1; attribute vec3 aC2; attribute vec3 aC3; attribute vec3 aC4; attribute vec3 aC5;
 uniform float uKind; // 0 human, 1 dog, 2 duck
 varying vec3 vCol; varying vec3 vL; varying vec3 vW;
@@ -109,29 +120,42 @@ void main(){
   vec3 p = position; vec3 n = normal;
   float aBone = aBS.x, aSlot = aBS.y;
   int sl = int(aSlot + 0.5);
-  if ((sl == 6 && aStyle.x < 0.5) || (sl == 7 && aStyle.y < 0.5) || (sl == 8 && aStyle.z < 0.5)) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); vCol = vec3(0.0); vL = vec3(0.0); vW = vec3(0.0); return; }
+  if ((sl == 6 && aStyle.x < 0.5) || (sl == 7 && aStyle.y < 0.5) || (sl == 8 && aStyle.z < 0.5) || (sl == 9 && aStyle.w < 0.5)) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); vCol = vec3(0.0); vL = vec3(0.0); vW = vec3(0.0); return; }
   float ph = aAnim.x, st = aAnim.y, pose = aAnim.z, ex = aAnim.w;
   int b = int(aBone + 0.5);
   if (uKind < 0.5) {
+    // poses: 0 walk/stand, 1 sit on a bench, 2 talk (gesture), 3 cheer (both arms up), 4 lie on the back, 5 sit on the grass,
+    // 6 throw/catch (right arm out front)
+    int po = int(pose + 0.5);
+    bool seat = po == 1, gsit = po == 5, lie = po == 4;
     float sw = sin(ph) * 0.62 * st;
     float bob = abs(cos(ph)) * 0.045 * st;
     vec3 piv; mat3 R = mat3(1.0);
     if (b == 4 || b == 5) { float s = (b == 4 ? sw : -sw); piv = vec3(0.0, 0.86, 0.0); R = rx(-s);
-      if (pose > 0.5 && pose < 1.5) R = rx(-1.45); // sitting
+      if (seat || gsit) R = rx(-1.45) * rz(gsit ? (b == 4 ? -0.12 : 0.12) : 0.0); // sitting (legs straight out on the grass)
+      if (lie && b == 5) R = rx(-0.25); // one knee up
       // knee bend on the back swing
-      if (p.y < 0.44 && pose < 0.5) { float k = max(0.0, (b == 4 ? -sin(ph) : sin(ph))) * 0.9 * st; vec3 kp = vec3(0.0, 0.44, 0.0); p = rx(k) * (p - kp) + kp; n = rx(k) * n; }
-      if (pose > 0.5 && pose < 1.5 && p.y < 0.44) { vec3 kp = vec3(0.0, 0.44, 0.0); p = rx(1.45) * (p - kp) + kp; n = rx(1.45) * n; }
+      if (p.y < 0.44 && po == 0) { float k = max(0.0, (b == 4 ? -sin(ph) : sin(ph))) * 0.9 * st; vec3 kp = vec3(0.0, 0.44, 0.0); p = rx(k) * (p - kp) + kp; n = rx(k) * n; }
+      if (seat && p.y < 0.44) { vec3 kp = vec3(0.0, 0.44, 0.0); p = rx(1.45) * (p - kp) + kp; n = rx(1.45) * n; }
+      if (lie && b == 5 && p.y < 0.44) { vec3 kp = vec3(0.0, 0.44, 0.0); p = rx(0.6) * (p - kp) + kp; n = rx(0.6) * n; }
       p = R * (p - piv) + piv; n = R * n; }
     if (b == 2 || b == 3) { float s = (b == 2 ? -sw : sw) * 0.85; piv = vec3((b == 2 ? -0.255 : 0.255), 1.45, 0.0);
       R = rx(-s) * rz((b == 2 ? -0.06 : 0.06));
-      if (b == 3 && pose > 1.5 && pose < 2.5) R = rx(-0.9 - 0.35 * sin(ex * 6.0)) * rz(0.25 + 0.15 * sin(ex * 4.0)); // gesturing while talking
-      if (b == 3 && pose > 2.5) R = rz(2.6 + 0.3 * sin(ex * 10.0)); // waving / cheering
-      if (b == 2 && pose > 2.5) R = rz(-2.6 - 0.3 * sin(ex * 10.0 + 1.0));
-      if (pose > 0.5 && pose < 1.5) R = rx(-0.5);
+      if (b == 3 && po == 2) R = rx(-0.9 - 0.35 * sin(ex * 6.0)) * rz(0.25 + 0.15 * sin(ex * 4.0)); // gesturing while talking
+      if (b == 3 && po == 3) R = rz(2.6 + 0.3 * sin(ex * 10.0)); // waving / cheering
+      if (b == 2 && po == 3) R = rz(-2.6 - 0.3 * sin(ex * 10.0 + 1.0));
+      if (seat) R = rx(-0.5);
+      if (gsit) R = rx(0.55) * rz(b == 2 ? -0.25 : 0.25); // leaning back on the hands
+      if (lie) R = rx(-2.9) * rz(b == 2 ? 0.5 : -0.5); // hands behind the head
+      if (po == 6 && b == 3) R = rx(-1.35) * rz(-0.2);
+      if (b == 3 && aStyle.w > 0.5 && po != 4 && po != 6) R = rx(-0.62) * rz(0.02); // holding the umbrella
       p = R * (p - piv) + piv; n = R * n; }
-    if (b == 1) { piv = vec3(0.0, 1.5, 0.0); float nod = pose > 1.5 && pose < 2.5 ? sin(ex * 3.0) * 0.08 : 0.0; R = rx(nod) * ry(sin(ph * 0.25) * 0.05 * st); p = R * (p - piv) + piv; n = R * n; }
+    if (b == 1) { piv = vec3(0.0, 1.5, 0.0); float nod = po == 2 ? sin(ex * 3.0) * 0.08 : 0.0; R = rx(nod) * ry(sin(ph * 0.25) * 0.05 * st); p = R * (p - piv) + piv; n = R * n; }
+    if (gsit && b <= 3) { vec3 hp = vec3(0.0, 0.9, 0.0); mat3 L = rx(-0.22); p = L * (p - hp) + hp; n = L * n; } // torso leans back
     p.y += bob;
-    if (pose > 0.5 && pose < 1.5) p.y -= 0.42;
+    if (seat) p.y -= 0.42;
+    if (gsit) p.y -= 0.76;
+    if (lie) { mat3 L = rx(-1.5708); p = L * (p - vec3(0.0, 0.9, 0.0)); n = L * n; p.y += 0.13; } // on the back, hips at the origin, head toward -z
   } else if (uKind < 1.5) {
     // dog: diagonal trot, tail wag, head bob; pose 1 = sit, 2 = lie down
     float sw = sin(ph) * 0.55 * st;
@@ -158,7 +182,7 @@ void main(){
   vec3 N = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * n);
   vL = twoTone(N, 1.0) * 1.05;
   int s = int(aSlot + 0.5);
-  vCol = s == 0 ? aC0 : (s == 1 || s == 6) ? aC1 : s == 2 ? aC2 : s == 3 ? aC3 : s == 4 ? aC4 : s == 7 ? aC2 * 0.88 : aC5; // beanie / rain hood takes the top (hoodie) colour
+  vCol = s == 0 ? aC0 : (s == 1 || s == 6) ? aC1 : s == 2 ? aC2 : s == 3 ? aC3 : s == 4 ? aC4 : s == 7 ? aC2 * 0.88 : s == 9 ? aC5 * 0.9 + 0.05 : aC5; // beanie / rain hood takes the top (hoodie) colour
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FS = /* glsl */`
@@ -167,7 +191,7 @@ ${GLSL_SHADOW}
 varying vec3 vCol; varying vec3 vL; varying vec3 vW;
 void main(){ vec3 c = sunShadow(vCol * vL, vW, facetLit(vW)); gl_FragColor = vec4(applyFog(c, vW), 1.0); }`;
 
-function InstancedBufferAttributeOnes(n) { const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3 + 2] = 1; } return new THREE.InstancedBufferAttribute(a, 3); }
+function InstancedBufferAttributeOnes(n) { const a = new Float32Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4 + 2] = 1; } return new THREE.InstancedBufferAttribute(a, 4); }
 
 /** A pool of instanced creatures. Call set(i, ...) each frame for live ones, then commit(). */
 export class Crowd {
@@ -186,7 +210,7 @@ export class Crowd {
     this.mesh.count = 0;
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(); this.p = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0);
   }
-  setStyle(i, longHair, beanie, pack) { this.style.setXYZ(i, longHair ? 1 : 0, beanie ? 1 : 0, pack ? 1 : 0); this.style.needsUpdate = true; }
+  setStyle(i, longHair, beanie, pack, umbrella = 0) { this.style.setXYZW(i, longHair ? 1 : 0, beanie ? 1 : 0, pack ? 1 : 0, umbrella ? 1 : 0); this.style.needsUpdate = true; }
   setColors(i, cols) { cols.forEach((c, k) => { if (c == null) return; const cc = c.isColor ? c : new THREE.Color(c); this.cols[k].setXYZ(i, cc.r, cc.g, cc.b); this.cols[k].needsUpdate = true; }); }
   set(i, x, y, z, yaw, scale, phase, stride, pose, extra) {
     this.q.setFromAxisAngle(this.up, yaw); this.p.set(x, y, z); this.s.setScalar(scale);
