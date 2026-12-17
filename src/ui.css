@@ -25,6 +25,7 @@ button { font: inherit; color: #fff; cursor: pointer; }
 /* Title */
 #title { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; justify-content: center; padding: 0 max(28px, 7vw);
   background: linear-gradient(90deg, rgba(11,6,23,.78) 0%, rgba(11,6,23,.35) 45%, rgba(11,6,23,0) 70%); }
+#settings { z-index: 31; } /* opened from the title screen: sits above the title menu so its inputs are clickable */
 .t-logo { font-style: italic; font-weight: 700; font-size: clamp(54px, 10vw, 128px); line-height: .9; transform: skew(-6deg);
   background: linear-gradient(180deg, #fff 0%, #e8e0ff 45%, #b7a57a 50%, #fff3cf 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 4px 0 #2a1650) drop-shadow(0 0 22px rgba(150,110,255,.6)); }

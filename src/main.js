@@ -27,6 +27,7 @@ import { buildTraffic } from './traffic.js';
 import { buildPiers } from './piers.js';
 import { buildGables } from './gables.js';
 import { solidifyLandmarks } from './landsolid.js';
+import { GTiles } from './gtiles.js';
 
 const params = new URLSearchParams(location.search);
 const SNAP = params.has('snap');
@@ -36,7 +37,7 @@ const frame = () => new Promise((r) => setTimeout(r, 0));
 
 // ---------------- settings ----------------
 const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
-const DEFAULTS = { era: 'ps2', quality: 'auto', clock: 'fast', season: 'spring', rain: '0', people: PHONE ? '30' : '50', sens: 1 };
+const DEFAULTS = { era: 'ps2', quality: 'auto', clock: 'fast', season: 'spring', rain: '0', people: PHONE ? '30' : '50', sens: 1, gtiles: 'off' };
 let settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('dd.settings') || '{}')); } catch { /* */ }
 for (const k of ['era', 'season', 'rain', 'hour']) if (params.has(k) && k !== 'hour') settings[k] = params.get(k);
@@ -197,6 +198,7 @@ async function boot() {
       if (k === 'rain') TOD.rain = +v;
       if (k === 'season') { scene.remove(trees.group); trees = buildTrees(scene, world, spatial, quality, v); trees.culler.update(camera, true); game.season = v; TOD.dayOfYear = { spring: 85, summer: 180, autumn: 290, winter: 350 }[v]; }
       if (k === 'people') npcs.max = Math.min(+v, npcs.crowd.max);
+      if (k === 'gtiles') game.gtiles?.setEnabled(v === 'on');
     },
     toTitle: () => toTitle(),
     onUIClose: () => { if (state === 'play') setInputEnabled(true); },
@@ -366,7 +368,10 @@ async function boot() {
   const shadows = initShadows(renderer, scene, { size: PHONE ? 1024 : 2048, radius: PHONE ? 60 : 85, strength: () => 1 - 0.65 * Math.min(1, TOD.rain) });
   shadows.enabled = qName() !== 'low';
   game.shadows = shadows;
-  function render() { shadows.update(camera, player.pos); post.render(scene, camera, U.uNight.value); }
+  // optional Google Photorealistic 3D Tiles (src/gtiles.js): off unless the player turned it on with their own key
+  const gtiles = game.gtiles = new GTiles({ scene, camera, renderer, post, game, phone: PHONE });
+  if (settings.gtiles === 'on' && (!SNAP || params.has('gtiles'))) gtiles.start();
+  function render() { gtiles.update(); shadows.update(camera, player.pos); post.render(scene, camera, U.uNight.value); }
   function loop(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     step(dt); render();
