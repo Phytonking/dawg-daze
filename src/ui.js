@@ -170,7 +170,7 @@ export class UI {
       <div class="set-row"><span>Season</span>${seg('season', ['spring', 'summer', 'autumn', 'winter'], ['Cherry blossom', 'Summer', 'Autumn', 'Winter'])}</div>
       <div class="set-row"><span>Seattle drizzle</span>${seg('rain', ['0', '1'], ['Off', 'On'])}</div>
       <div class="set-row"><span>People</span>${seg('people', ['20', '50', '90'], ['Few', 'Some', 'Lots'])}</div>
-      ${g.gtiles ? g.gtiles.settingsHTML(seg) : ''}
+      ${g.gtiles ? g.gtiles.settingsHTML() : ''}
       ${g.transit ? g.transit.settingsHTML(seg) : ''}
       <div class="set-row"><span>Look sensitivity</span><input type="range" min="0.4" max="2" step="0.1" value="${s.sens}" id="sensr"></div>
       <p style="font-size:12px;opacity:.6">Season and people changes rebuild trees/crowds. Map data © OpenStreetMap contributors (ODbL). Elevation: AWS Terrain Tiles (USGS 3DEP). Building heights and roofs: USGS 3DEP lidar (WA King County 2021). Campus tree inventory: University of Washington Facilities, Business Innovation &amp; Technology (BIT), used for educational purposes. Transit data: King County Metro via OneBusAway. Unofficial fan project.</p>

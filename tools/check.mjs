@@ -9,7 +9,7 @@ const errors = [];
 // third-party live feeds (OneBusAway: shared TEST key, rate limited) may refuse a request; the game falls back, so it is not a failure
 page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text()) && !/onebusaway\.org/.test(m.location()?.url || '')) errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-await page.goto(`http://localhost:${port}/`);
+await page.goto(`http://localhost:${port}/?classic`); // classic world: the check must not depend on the Google tiles key
 await page.waitForFunction(() => window.dd && window.dd.ready, null, { timeout: 120000 });
 await page.waitForTimeout(1500);
 if (shots) await page.screenshot({ path: `${shots}/c0-title.png` });
