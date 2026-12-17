@@ -1,7 +1,7 @@
 // All ordinary buildings: footprints extruded, batched into 256 m chunks (one wall + one roof draw call each),
 // drawn by a single facade shader (windows, floor lines, storefronts, cornice, base course, lit windows at night).
 import * as THREE from 'three';
-import { U, GLSL_COMMON, hash2, makeLit } from './shared.js';
+import { U, GLSL_COMMON, GLSL_SHADOW, hash2, makeLit } from './shared.js';
 const makeLitLocal = () => makeLit({ color: 0xa8a9a6 });
 import { facadeAtlas, roofTex, flatRoofTex } from './textures.js';
 import { styleFor, NAMED, BY_ID } from './styles.js';
@@ -21,6 +21,7 @@ void main(){
 }`;
 const WALL_FS = /* glsl */`
 ${GLSL_COMMON}
+${GLSL_SHADOW}
 uniform sampler2D uAtlas;
 varying vec3 vW; varying vec3 vL; varying vec3 vUVv; varying vec3 vWall; varying vec3 vTrim; varying vec4 vF; varying vec4 vG; varying vec3 vN; varying vec3 vAwn; varying vec3 vFrm; varying vec4 vLow; varying vec4 vFin; varying vec3 vBase; varying vec3 vSur;
 vec3 atlas(float id, vec2 uv){
@@ -110,6 +111,7 @@ void main(){
   // ambient occlusion at the foot of walls
   c *= 0.72 + 0.28 * smoothstep(0.0, 2.5, v + 0.3);
   c *= 1.0 - 0.15 * uWet;
+  c = sunShadow(c, vW, facetLit(vW));
   c = applyFog(c, vW);
   float ff = fogAmount(vW);
   c += emit * vec3(1.0, 0.8, 0.52) * mix(0.62, 0.72, shop) * (0.55 + 0.45 * ihash(vec2(floor(u / 1.3), fi + seed * 5.0))) * (1.0 - 0.5 * ff);
@@ -124,9 +126,9 @@ export function buildBuildings(scene, world) {
     vertexShader: `${GLSL_COMMON} attribute float aPitched; varying vec3 vW; varying vec3 vL; varying vec3 vC; varying float vP; varying vec2 vR;
       attribute vec2 aR;
       void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vC = color; vP = aPitched; vR = aR; vL = twoTone(normalize(normal), 1.0); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `${GLSL_COMMON} uniform sampler2D uRoof; uniform sampler2D uFlat; varying vec3 vW; varying vec3 vL; varying vec3 vC; varying float vP; varying vec2 vR;
+    fragmentShader: `${GLSL_COMMON} ${GLSL_SHADOW} uniform sampler2D uRoof; uniform sampler2D uFlat; varying vec3 vW; varying vec3 vL; varying vec3 vC; varying float vP; varying vec2 vR;
       void main(){ vec3 t = vP > 0.5 ? texture2D(uRoof, vR * 0.4).rgb : texture2D(uFlat, vW.xz * 0.08).rgb;
-        vec3 c = vC * t * vL * (1.0 - 0.2 * uWet); gl_FragColor = vec4(applyFog(c, vW), 1.0); }`,
+        vec3 c = sunShadow(vC * t * vL * (1.0 - 0.2 * uWet), vW, facetLit(vW)); gl_FragColor = vec4(applyFog(c, vW), 1.0); }`,
     side: THREE.DoubleSide,
   });
 

@@ -21,7 +21,33 @@ export const U = {
   uNoise: { value: null },
   uLightMap: { value: null },
   uLightDet: { value: new THREE.Vector4(0, 0, 1, 1) },
+  uShadowMap: { value: null },
+  uShadowMat: { value: new THREE.Matrix4() },
+  uShadowStr: { value: 0 },
+  uShadowTexel: { value: 1 / 2048 },
 };
+
+// Fragment-shader only (uses derivatives): sun shadow lookup with 3x3 PCF, faded out at the edge of the shadow box.
+export const GLSL_SHADOW = /* glsl */`
+uniform sampler2D uShadowMap; uniform mat4 uShadowMat; uniform float uShadowStr; uniform float uShadowTexel;
+float facetLit(vec3 wp){ vec3 n = normalize(cross(dFdx(wp), dFdy(wp))); return smoothstep(-0.08, 0.28, dot(n, uSunDir)); }
+float shadowAt(vec3 wp, float lit){
+  vec4 s = uShadowMat * vec4(wp, 1.0);
+  vec3 c = s.xyz;
+  if (c.x < 0.0 || c.y < 0.0 || c.x > 1.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
+  float b = 0.0004 + 0.0014 * (1.0 - lit);
+  float sum = 0.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) sum += step(c.z - b, texture2D(uShadowMap, c.xy + vec2(float(i), float(j)) * uShadowTexel).r);
+  vec2 e = min(c.xy, 1.0 - c.xy);
+  return mix(1.0, sum / 9.0, smoothstep(0.0, 0.07, min(e.x, e.y)));
+}
+// Darken a sun-lit colour where the sun is blocked. 'lit' = how much direct sun the surface gets (0 = already in shade).
+vec3 sunShadow(vec3 col, vec3 wp, float lit){
+  if (uShadowStr <= 0.0 || lit <= 0.001) return col;
+  float s = shadowAt(wp, lit);
+  return col * mix(vec3(1.0), vec3(0.60, 0.64, 0.77), (1.0 - s) * lit * uShadowStr);
+}
+`;
 
 export const GLSL_COMMON = /* glsl */`
 uniform vec3 uSunDir; uniform vec3 uSunTint; uniform vec3 uShadeMul; uniform vec3 uBounce; uniform vec3 uSkyAmb;
@@ -116,6 +142,7 @@ void main(){
 
 const FS = /* glsl */`
 ${GLSL_COMMON}
+${GLSL_SHADOW}
 uniform vec3 uColor; uniform float uAlphaTest; uniform vec3 uEmissive; uniform vec2 uUvScale;
 #ifdef HAS_MAP
 uniform sampler2D map;
@@ -143,6 +170,11 @@ void main(){
   albedo *= mix(uBottom, uTop, smoothstep(uY.x, uY.y, vWorld.y));
 #endif
   vec3 col = albedo * vLight;
+#ifdef FLATLIGHT
+  col = sunShadow(col, vWorld, 0.4); // foliage: soft self-shading, no hue shift into purple
+#else
+  col = sunShadow(col, vWorld, facetLit(vWorld));
+#endif
 #ifndef FLATLIGHT
   if (abs(vNy) > 0.6) col += albedo * nightLight(vWorld) * 2.2;
 #endif
