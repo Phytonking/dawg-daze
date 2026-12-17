@@ -135,7 +135,8 @@ export class UI {
   dialogKey(n) { if (this.open === 'dialog' && this.dialogOpts && this.dialogOpts[n - 1]) this.choose(this.dialogOpts[n - 1].id); }
 
   closeAll() {
-    for (const id of ['#infocard', '#dialog', '#mapview', '#passport', '#settings', '#custom', '#pause']) $(id).classList.add('hidden');
+    if (this.open === 'lecture') this.g.acts?.close();
+    for (const id of ['#infocard', '#dialog', '#mapview', '#passport', '#settings', '#custom', '#pause', '#planner', '#lecture']) $(id).classList.add('hidden');
     if (this.talking) { this.talking.talking = false; this.talking.pose = 0; this.talking = null; }
     const was = this.open; this.open = null; this.g.onUIClose?.(was);
   }
@@ -195,7 +196,7 @@ export class UI {
     el.innerHTML = `<div class="kick">Paused</div><h2>DAWG DAZE</h2>
       <button class="btn" data-a="resume"><span class="k">Esc</span>Resume</button>
       <button class="btn" data-a="map"><span class="k">M</span>Map</button>
-      <button class="btn" data-a="pass"><span class="k">P</span>Husky Passport</button>
+      <button class="btn" data-a="pass"><span class="k">P</span>Husky Passport</button><button class="btn" data-a="todo"><span class="k">J</span>To-do &amp; GPA</button>
       <button class="btn" data-a="custom">Customize</button>
       <button class="btn" data-a="settings">Settings</button>
       <button class="btn" data-a="title">Title screen</button>
@@ -204,7 +205,7 @@ export class UI {
     const back = () => { this.closeAll(); this.showPause(); };
     el.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
       const a = b.dataset.a; this.closeAll();
-      if (a === 'map') this.showMap(); else if (a === 'pass') this.showPassport(); else if (a === 'settings') this.showSettings(back); else if (a === 'custom') this.showCustom(back); else if (a === 'title') g.toTitle();
+      if (a === 'map') this.showMap(); else if (a === 'pass') this.showPassport(); else if (a === 'todo') g.acts.showPlanner(); else if (a === 'settings') this.showSettings(back); else if (a === 'custom') this.showCustom(back); else if (a === 'title') g.toTitle();
     });
   }
 

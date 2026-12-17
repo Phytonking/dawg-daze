@@ -14,6 +14,7 @@ import { Nav } from './nav.js';
 import { NPCs } from './npc.js';
 import { Dubs, Ducks } from './dubs.js';
 import { UI } from './ui.js';
+import { Activities } from './activities.js';
 import { buildDestinations, PASSPORT, infoFor, INFO } from './places.js';
 import { loadLandmarks } from './landmarks/index.js';
 import * as TEX from './textures.js';
@@ -207,6 +208,7 @@ async function boot() {
   const cyclists = buildTraffic(scene, world, groundAt, PHONE ? 12 : 16, { trail: true });
   const ui = new UI(game);
   game.ui = ui;
+  const acts = new Activities(game); game.acts = acts;
   initInput(canvas);
 
   // spawn: Red Square, looking east at Suzzallo
@@ -231,11 +233,11 @@ async function boot() {
   let placeT = 0, lastBannerPlace = null;
   function interact() {
     const p = player.pos;
-    if (Math.hypot(dubs.x - p.x, dubs.z - p.z) < 2.6) { dubs.pet(); ui.toast(`You pet Dubs. Good boy! ♥ ${Math.round(dubs.affection)}`); return; }
+    if (Math.hypot(dubs.x - p.x, dubs.z - p.z) < 2.6) { dubs.pet(); acts.emit('pet'); ui.toast(`You pet Dubs. Good boy! ♥ ${Math.round(dubs.affection)}`); return; }
     const a = npcs.nearestTo(p.x, p.z, 2.8);
-    if (a) { setInputEnabled(false); document.exitPointerLock?.(); ui.talk(a); return; }
+    if (a) { setInputEnabled(false); document.exitPointerLock?.(); ui.talk(a); acts.emit('talk'); return; }
     const nb = spatial.nearestBuilding(p.x, p.z, 7);
-    if (nb) { ui.showBuilding(nb.bi); return; }
+    if (nb) { const hall = acts.hallNear(nb.bi); if (hall && acts.startLecture(hall)) { setInputEnabled(false); document.exitPointerLock?.(); return; } ui.showBuilding(nb.bi); return; }
     const pl = spatial.placeAt(p.x, p.z);
     if (pl && infoFor(pl.n)) { ui.showInfo(pl.n, infoFor(pl.n)); return; }
     const near = PASSPORT.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r && (infoFor(q.n) || INFO[q.n]));
@@ -246,7 +248,7 @@ async function boot() {
     if (Math.hypot(dubs.x - p.x, dubs.z - p.z) < 2.6) return 'Pet Dubs';
     const a = npcs.nearestTo(p.x, p.z, 2.8); if (a) return `Talk to ${a.p.name.split(' ')[0]}`;
     const nb = spatial.nearestBuilding(p.x, p.z, 7);
-    if (nb) { const b = world.buildings[nb.bi]; return `Info: ${b.n || (b.ad ? b.ad : 'building')}`; }
+    if (nb) { const hall = acts.hallNear(nb.bi); if (hall) return acts.promptFor(hall); const b = world.buildings[nb.bi]; return `Info: ${b.n || (b.ad ? b.ad : 'building')}`; }
     const pl = spatial.placeAt(p.x, p.z); if (pl && infoFor(pl.n)) return `About ${pl.n}`;
     return null;
   }
@@ -269,14 +271,16 @@ async function boot() {
       if (!ui.modal) {
         if (take('interact')) interact();
         if (take('whistle')) { dubs.whistle(); ui.toast('You whistle. 🐾 Dubs perks up!'); }
-        if (take('ball')) { dubs.throwBall(player); }
+        if (take('ball')) { dubs.throwBall(player); acts.emit('ball'); }
         if (take('map')) { setInputEnabled(false); document.exitPointerLock?.(); ui.showMap(); }
         if (take('passport')) { setInputEnabled(false); document.exitPointerLock?.(); ui.showPassport(); }
+        if (take('planner')) { setInputEnabled(false); document.exitPointerLock?.(); acts.showPlanner(); }
         if (take('time')) TOD.hour = (TOD.hour + 1) % 24;
         if (take('rain')) game.setSetting('rain', TOD.rain > 0 ? '0' : '1');
       } else {
-        for (let n = 1; n <= 5; n++) if (take('n' + n)) ui.dialogKey(n);
-        if (take('interact') && ui.open === 'info') ui.closeAll();
+        for (let n = 1; n <= 5; n++) if (take('n' + n)) { if (ui.open === 'lecture') acts.pick(n); else ui.dialogKey(n); }
+        if (take('interact')) { if (ui.open === 'info') ui.closeAll(); else if (ui.open === 'lecture') acts.advance(); }
+        if (take('planner') && ui.open === 'planner') ui.closeAll();
         if (take('map') && ui.open === 'map') ui.closeAll();
       }
       clearPressed();
@@ -319,16 +323,16 @@ async function boot() {
         ui.setPlace(pl?.n || (bn ? 'Near ' + bn : (game.onCampus(p.x, p.z) ? 'UW Campus' : 'U District')), game.onCampus(p.x, p.z) ? 'University of Washington' : 'Seattle');
         for (const s of PASSPORT) {
           if (Math.hypot(s.x - p.x, s.z - p.z) < s.r) {
-            if (!game.stamps.has(s.n)) { game.stamps.add(s.n); try { localStorage.setItem('dd.stamps', JSON.stringify([...game.stamps])); } catch { /* */ } ui.banner(`Passport stamp · ${game.stamps.size}/${PASSPORT.length}`, s.n); }
+            if (!game.stamps.has(s.n)) { game.stamps.add(s.n); acts.emit('stamp'); try { localStorage.setItem('dd.stamps', JSON.stringify([...game.stamps])); } catch { /* */ } ui.banner(`Passport stamp · ${game.stamps.size}/${PASSPORT.length}`, s.n); }
             else if (lastBannerPlace !== s.n) ui.banner(infoFor(s.n)?.kicker || '', s.n);
-            lastBannerPlace = s.n;
+            acts.emit('visit', s.n); lastBannerPlace = s.n;
             break;
           }
         }
         if (!PASSPORT.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < s.r)) lastBannerPlace = null;
       }
       ui.prompt(ui.open ? null : promptText());
-      ui.update(dt);
+      ui.update(dt); acts.update(dt);
     }
   }
   try { (JSON.parse(localStorage.getItem('dd.stamps') || '[]')).forEach((s) => game.stamps.add(s)); } catch { /* */ }
