@@ -292,3 +292,13 @@ button { font: inherit; color: #fff; cursor: pointer; }
 #infocard .arr .hs { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #infocard .arr .mn { text-align: right; font-weight: 700; color: var(--gold); }
 #infocard .arr .mn small { display: block; font-size: 10px; font-weight: 500; opacity: .6; color: #fff; }
+
+/* Google 3D tiles attribution must stay visible: on touch layouts keep it clear of the action buttons and joystick */
+@media (pointer: coarse) {
+  #gtiles-attr { right: auto !important; left: calc(10px + var(--safe-l)) !important; bottom: calc(200px + var(--safe-b)) !important; max-width: min(260px, 62vw) !important; text-align: left !important; font-size: 10px !important; }
+  #gtiles-attr > div:first-child { justify-content: flex-start !important; flex-direction: row-reverse; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #gtiles-attr { left: 50% !important; transform: translateX(-50%); bottom: auto !important; top: calc(6px + var(--safe-t)) !important; max-width: 46vw !important; text-align: center !important; }
+  #gtiles-attr > div:first-child { justify-content: center !important; }
+}
