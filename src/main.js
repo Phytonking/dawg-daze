@@ -150,7 +150,7 @@ async function boot() {
 
   const nav = new Nav(world);
   const D = buildDestinations(world, nav, spatial);
-  const npcs = new NPCs(scene, world, nav, D, { count: +settings.people, pool: 320, LOOKS, spatial });
+  const npcs = new NPCs(scene, world, nav, D, { count: +settings.people, pool: 720, far: 450, LOOKS, spatial });
   const player = new Player(scene, spatial);
   const [fx, fz] = proj(47.65380, -122.30780); // Drumheller Fountain
   const fountainY = ground(fx, fz);
@@ -226,7 +226,7 @@ async function boot() {
       if (k === 'quality') { if (v === 'auto') autoTier = PHONE ? 'medium' : 'high'; applyQuality(); post.scale = 1; post.setEra(settings.era, quality.lines[settings.era]); }
       if (k === 'rain') TOD.rain = +v;
       if (k === 'season') { trees.dispose(); trees = buildTrees(scene, world, spatial, quality, v, false); /* same trunks: keep the first build's colliders */ trees.culler.update(camera, true); game.shadows?.reclassify(); game.season = v; TOD.dayOfYear = { spring: 85, summer: 180, autumn: 290, winter: 350 }[v]; }
-      if (k === 'people') npcs.max = Math.min(+v, npcs.crowd.max);
+      if (k === 'people') { npcs.max = Math.min(+v, npcs.crowd.max); if (npcs.far) npcs.far.max = Math.min(npcs.far.cap, npcs.max * 5); }
       if (k === 'transit') game.transit?.setEnabled(v !== 'sim');
     },
     toTitle: () => toTitle(),

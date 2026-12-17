@@ -63,6 +63,26 @@ export function humanGeometry() {
   }
   return finish(B);
 }
+// far-crowd humanoid (~150 tris): same bones and colour slots as humanGeometry, boxes only, one box per arm
+export function lowHumanGeometry() {
+  const B = { pos: [], nrm: [], bone: [], slot: [] };
+  addBox(B, 0.40, 0.52, 0.22, 0, 1.22, 0, 0, 2, 0.88);          // torso
+  addBox(B, 0.36, 0.16, 0.21, 0, 0.92, 0, 0, 3);                // hips
+  addBox(B, 0.22, 0.27, 0.24, 0, 1.66, 0, 1, 0);                // head
+  addBox(B, 0.25, 0.09, 0.27, 0, 1.79, -0.01, 1, 1);            // hair
+  addBox(B, 0.30, 0.36, 0.14, 0, 1.24, -0.18, 0, 8);            // backpack
+  addBox(B, 0.25, 0.30, 0.08, 0, 1.55, -0.12, 1, 6);            // long hair
+  addBox(B, 0.27, 0.12, 0.29, 0, 1.78, 0, 1, 7);                // beanie / hood
+  addBox(B, 0.025, 1.12, 0.025, 0.26, 1.52, 0.30, 0, 9);        // umbrella
+  addCanopy(B, 0.62, 0.26, 0.16, 2.18, 0.14, 0, 9);
+  for (const s of [-1, 1]) {
+    addBox(B, 0.10, 0.62, 0.10, s * 0.255, 1.15, 0, s < 0 ? 2 : 3, 2); // arm
+    const lb = s < 0 ? 4 : 5;
+    addBox(B, 0.15, 0.44, 0.16, s * 0.095, 0.64, 0, lb, 3, 0.85); // thigh
+    addBox(B, 0.13, 0.40, 0.14, s * 0.095, 0.22, 0.02, lb, 4, 0.9); // shin + shoe
+  }
+  return finish(B);
+}
 // Alaskan malamute: grey saddle, white legs and belly, mask face, curled plume tail. slots: 0 white 1 grey 2 dark 3 nose/eyes 5 collar(purple)
 export function dogGeometry() {
   const B = { pos: [], nrm: [], bone: [], slot: [] };
