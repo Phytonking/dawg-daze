@@ -161,7 +161,8 @@ export class UI {
       <div class="set-row"><span>Console era</span>${seg('era', ['ps2', 'ps3'], ['PS2', 'PS3'])}</div>
       <div class="set-row"><span>Quality</span>${seg('quality', ['low', 'medium', 'high', 'auto'], ['Low', 'Med', 'High', 'Auto'])}</div>
       <div class="set-row"><span>Time of day <b id="todv">${fmtHour(g.tod.hour)}</b></span><input type="range" min="0" max="23.9" step="0.1" value="${g.tod.hour}" id="todr"></div>
-      <div class="set-row"><span>Clock</span>${seg('clock', ['real', 'fast', 'frozen'], ['Real time', '1 min/s', 'Frozen'])}</div>
+      <div class="set-row"><span>Clock</span>${seg('clock', ['real', 'campus', 'fast', 'frozen'], ['Real time', 'Campus pace', '1 min/s', 'Frozen'])}</div>
+      <div class="set-hint">${{ real: 'Seattle time, live.', campus: 'Campus pace: 1 second = 10 game seconds (an hour takes 6 minutes). Watch students head to class before :30 and pour out at :20.', fast: '1 second = 1 game minute: a full day in 24 minutes.', frozen: 'The clock stands still.' }[s.clock] || ''}</div>
       <div class="set-row"><span>Season</span>${seg('season', ['spring', 'summer', 'autumn', 'winter'], ['Cherry blossom', 'Summer', 'Autumn', 'Winter'])}</div>
       <div class="set-row"><span>Seattle drizzle</span>${seg('rain', ['0', '1'], ['Off', 'On'])}</div>
       <div class="set-row"><span>People</span>${seg('people', ['20', '50', '90'], ['Few', 'Some', 'Lots'])}</div>
