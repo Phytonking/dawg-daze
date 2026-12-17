@@ -300,6 +300,7 @@ async function boot() {
         if (take('passport')) { setInputEnabled(false); document.exitPointerLock?.(); ui.showPassport(); }
         if (take('planner')) { setInputEnabled(false); document.exitPointerLock?.(); acts.showPlanner(); }
         if (take('time')) TOD.hour = (TOD.hour + 1) % 24;
+        if (take('hint')) acts.mg.hint();
         if (take('rain')) game.setSetting('rain', TOD.rain > 0 ? '0' : '1');
       } else {
         for (let n = 1; n <= 5; n++) if (take('n' + n)) { if (ui.open === 'lecture') acts.pick(n); else ui.dialogKey(n); }

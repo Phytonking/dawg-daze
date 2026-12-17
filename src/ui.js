@@ -203,7 +203,7 @@ export class UI {
       <button class="btn" data-a="custom">Customize</button>
       <button class="btn" data-a="settings">Settings</button>
       <button class="btn" data-a="title">Title screen</button>
-      <p style="font-size:12px;opacity:.6">WASD/stick move · Shift sprint · Space jump · E talk / building info · Q whistle for Dubs · F throw ball · 1–5 dialogue · T time +1h · R drizzle</p>`;
+      <p style="font-size:12px;opacity:.6">WASD/stick move · Shift sprint · Space jump · E talk / building info · Q whistle for Dubs · F throw ball · H hunt hint · 1–5 dialogue · T time +1h · R drizzle</p>`;
     el.classList.remove('hidden'); this.open = 'pause';
     const back = () => { this.closeAll(); this.showPause(); };
     el.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
