@@ -304,7 +304,7 @@ async function boot() {
       if (take('menu')) { if (ui.open) { ui.closeAll(); } else { setInputEnabled(false); document.exitPointerLock?.(); ui.showPause(); } }
       if (!ui.modal) {
         if (take('interact')) interact();
-        if (take('whistle')) { dubs.whistle(); ui.toast('You whistle. 🐾 Dubs perks up!'); }
+        if (take('whistle')) { dubs.whistle(); ui.toast('You whistle. 🐾 Dubs perks up!'); acts.mg.onEvent('whistle'); }
         if (take('ball')) { dubs.throwBall(player); acts.emit('ball'); }
         if (take('map')) { setInputEnabled(false); document.exitPointerLock?.(); ui.showMap(); }
         if (take('passport')) { setInputEnabled(false); document.exitPointerLock?.(); ui.showPassport(); }
