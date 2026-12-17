@@ -15,12 +15,14 @@ export default {
   replaces: [],
   prep(world) {
     const b = world.buildings.find((q) => q.id === ID), lv = world.buildings.find((q) => q.id === ID + ':l0');
-    if (!b) return;
+    if (!b) { console.error('upc prep: building ' + ID + ' missing'); return; }
+    if (!lv) console.error('upc prep: lidar level ' + ID + ':l0 missing; the nave cut needs re-checking');
     if (lv) {
       // drop the nave lobe from the flat upper level: ... (-135.5,-708) [lobe] (-136.3,-716.8) ... -> straight wall
       const r = []; for (let i = 0; i < lv.r.length; i += 2) r.push([lv.r[i] / 10, lv.r[i + 1] / 10]);
       const a = r.findIndex((p) => NEAR(p, -135.5, -708)), z = r.findIndex((p) => NEAR(p, -136.3, -716.8));
       if (a >= 0 && z > a + 1) { r.splice(a + 1, z - a - 1); lv.r = r.flatMap((p) => [Math.round(p[0] * 10), Math.round(p[1] * 10)]); }
+      else console.error('upc prep: nave lobe vertices not found in ' + ID + ':l0; re-measure after the world rebuild');
     }
     // the nave: a level standing on the outline (6.9 m), walls to the 8.0 m eave, shallow gable to the 10.3 m ridge
     world.buildings.push({ id: ID + ':nave', c: b.c, h: 8.0, y: b.y, y0: b.y0, pid: ID, g: 1, sb: ID, mh: b.h,

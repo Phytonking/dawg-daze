@@ -20,12 +20,14 @@ export default {
   name: 'Meany Hall',
   replaces: [],
   prep(world) {
-    const b = world.buildings.find((q) => q.id === ID); if (!b) return;
+    const b = world.buildings.find((q) => q.id === ID); if (!b) { console.error('meany prep: building ' + ID + ' missing'); return; }
     const ring = []; for (let i = 0; i < b.r.length; i += 2) ring.push([b.r[i] / 10, b.r[i + 1] / 10]);
     // west wall at its lidar line (the strip beyond it is the low terrace drawn in build), NE corner notch at x -46.2
     const swap = (from, to) => {
-      const i = ring.findIndex((p) => NEAR(p, ...from[0])); if (i < 0) return;
-      for (let k = 1; k < from.length; k++) if (!NEAR(ring[(i + k) % ring.length], ...from[k])) return;
+      // a world rebuild that moves these OSM vertices makes the fix a no-op: fail loudly (check.mjs fails on console errors)
+      const miss = () => console.error(`meany prep: outline vertices near ${from[0]} not found; re-measure the wall fix`);
+      const i = ring.findIndex((p) => NEAR(p, ...from[0])); if (i < 0) return miss();
+      for (let k = 1; k < from.length; k++) if (!NEAR(ring[(i + k) % ring.length], ...from[k])) return miss();
       const out = []; for (let k = 0; k < ring.length; k++) { const d = (k - i + ring.length) % ring.length; if (d === 0) out.push(...to); else if (d >= from.length) out.push(ring[k]); }
       ring.splice(0, ring.length, ...out);
     };
