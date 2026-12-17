@@ -196,3 +196,9 @@ button { font: inherit; color: #fff; cursor: pointer; }
   #lecture .lq-ch { grid-template-columns: 1fr; }
   #lecture .lq-q { font-size: 17px; }
 }
+#planner .pl-sched { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 6px; }
+#planner .pl-sched button { display: flex; flex-direction: column; align-items: flex-start; padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.2); text-align: left; font-size: 12px; }
+#planner .pl-sched button:hover { border-color: var(--gold); }
+#planner .pl-sched b { font-size: 14px; color: var(--gold); }
+#planner .pl-sched span { opacity: .85; }
+#planner .pl-sched em { font-style: normal; opacity: .55; font-size: 11px; }
