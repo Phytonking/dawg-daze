@@ -205,14 +205,17 @@ export class GTiles {
   makeAttr() {
     const el = document.createElement('div'); el.id = 'gtiles-attr';
     el.style.cssText = 'position:fixed;right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:6;display:none;max-width:min(560px,70vw);text-align:right;font:11px/1.3 Arial,Helvetica,sans-serif;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none';
-    el.innerHTML = '<span style="font:bold 15px/1 Arial,Helvetica,sans-serif;letter-spacing:-.2px;vertical-align:-2px">Google</span> <span class="gt-c"></span>';
+    // Official Google Maps logo (Google Maps Attribution Assets kit, dark-outline variant for 3D scenes), then the
+    // tiles' own data credits on one line, kept clear of the logo. The note says which part of the scene is Google's.
+    el.innerHTML = '<div style="display:flex;align-items:center;justify-content:flex-end;gap:14px"><span class="gt-c"></span><img src="vendor/google/google_maps_logo.svg" alt="Google Maps" width="88" height="18" style="display:block;flex:none"></div>'
+      + '<div style="opacity:.8;margin-top:3px">Buildings, terrain and trees: Google Maps 3D tiles · people, Dubs, traffic and UI: DAWG DAZE</div>';
     document.body.appendChild(el);
     return el;
   }
   updateAttr() {
     const list = []; try { this.tiles.getAttributions(list); } catch { /* */ }
     const txt = list.filter((a) => a.type === 'string' && a.value).map((a) => a.value).join('; ');
-    this.attrEl.querySelector('.gt-c').textContent = txt ? `· ${txt}` : '';
+    this.attrEl.querySelector('.gt-c').textContent = txt;
   }
 
   // ---------------- settings UI (rendered inside ui.js showSettings) ----------------
