@@ -117,7 +117,7 @@ async function boot() {
   for (const L of landmarks) {
     try {
       const g = new THREE.Group(); g.name = L.name || L.file; lmGroup.add(g);
-      const res = L.build({ THREE, group: g, makeLit, U, GLSL_COMMON, ground, proj, world, spatial, building: buildingRec, tex: TEX, mergeGeos, rng, hash2, scene, camera, ao: contactAO }) || {};
+      const res = L.build({ THREE, group: g, makeLit, U, GLSL_COMMON, ground, proj, world, spatial, building: buildingRec, tex: TEX, mergeGeos, rng, hash2, scene, camera, ao: contactAO, lightPool: terrain.lightPool }) || {};
       if (typeof res.update === 'function') lmUpdaters.push(res.update);
     } catch (e) { console.warn('landmark failed:', L.file, e); }
   }

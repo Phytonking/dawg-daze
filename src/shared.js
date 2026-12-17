@@ -56,6 +56,12 @@ uniform float uNight; uniform float uTime; uniform float uWet; uniform float uWi
 uniform sampler2D uLightMap; uniform vec4 uLightDet;
 vec3 nightLight(vec3 wp){ return texture2D(uLightMap, (wp.xz - uLightDet.xy) / uLightDet.zw).rgb * uNight; }
 float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+// Lamp pools on a lit colour col with albedo a. The light map sums every pool with 'lighter' compositing (lamp rows on
+// the Ave, shopfront washes, window spill), so dense areas clip to white; take its intensity through a soft shoulder
+// and keep the sodium/LED-warm hue, and turn the blue moonlight down where the warm light dominates (warm + blue
+// otherwise sums to a flat lavender white).
+vec3 lampLit(vec3 col, vec3 a, vec3 lit){ float i = luma(lit) * 4.0; i /= 1.0 + 0.8 * i;
+  return col * (1.0 - 0.6 * clamp(i, 0.0, 1.0)) + a * vec3(1.0, 0.74, 0.46) * i; }
 // Per-vertex two-tone light multiplier. Shade keeps hue (multiplier, never a lerp to grey).
 vec3 twoTone(vec3 n, float ao){
   float ndl = dot(n, uSunDir);
@@ -176,7 +182,7 @@ void main(){
   col = sunShadow(col, vWorld, facetLit(vWorld));
 #endif
 #ifndef FLATLIGHT
-  if (abs(vNy) > 0.6) col += albedo * nightLight(vWorld) * 2.2;
+  if (abs(vNy) > 0.6) col = lampLit(col, albedo, nightLight(vWorld));
 #endif
 #ifdef WETTABLE
   col *= 1.0 - 0.18 * uWet;

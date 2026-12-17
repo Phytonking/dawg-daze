@@ -181,6 +181,13 @@ export function buildTerrain(scene, world, quality) {
   }
   const lightTex = new THREE.CanvasTexture(lcv); lightTex.colorSpace = THREE.NoColorSpace; lightTex.flipY = false;
   world.lightCanvas = lcv;
+  // extra light pools from landmarks (stadium floods, concourse lamps): drawn into the same map before its first upload
+  const lightPool = (x, z, r, a) => {
+    const lg = lcv.getContext('2d'), lsx = LM / detW, lsz = LM / detH, px = (x - DET[0]) * lsx, pz = (z - DET[1]) * lsz, R = r * lsx;
+    lg.globalCompositeOperation = 'lighter';
+    const gr = lg.createRadialGradient(px, pz, 0, px, pz, R); gr.addColorStop(0, `rgba(255,190,110,${a})`); gr.addColorStop(0.45, `rgba(255,170,90,${a * 0.45})`); gr.addColorStop(1, 'rgba(255,160,80,0)');
+    lg.fillStyle = gr; lg.fillRect(px - R, pz - R, R * 2, R * 2); lightTex.needsUpdate = true;
+  };
   const paint = new THREE.CanvasTexture(cv); paint.colorSpace = THREE.NoColorSpace; paint.anisotropy = 16; paint.flipY = false;
   paint.minFilter = THREE.LinearMipmapLinearFilter; paint.generateMipmaps = true;
 
@@ -235,7 +242,9 @@ export function buildTerrain(scene, world, quality) {
           c += refl * uNight * uWet * hard * (0.35 + 0.65 * fr) * (0.6 + 0.8 * pud);
         }
         vec3 lit = texture2D(uLight, uv).rgb * uNight;
-        c += a * lit * 2.2 + lit * 0.05;
+        // moonlight is dim and nearly colourless: away from the lamps lawns read grey-green, not daylight green
+        c = mix(c, vec3(luma(c)), 0.5 * uNight);
+        c = lampLit(c, a, lit) + lit * 0.05;
         gl_FragColor = vec4(applyFog(c, vW), 1.0);
       }`,
   });
@@ -357,5 +366,5 @@ export function buildTerrain(scene, world, quality) {
       c.hi.visible = near; c.lo.visible = !near;
     }
   }
-  return { update, paintCanvas: cv, DET, waterMat, terrH, chunks };
+  return { update, paintCanvas: cv, DET, waterMat, terrH, chunks, lightPool };
 }

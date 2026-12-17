@@ -304,7 +304,10 @@ export default {
 
     // ---------- meshes ----------
     const grad = { bottom: 0xbdbdbd, top: 0xffffff, y: [F, F + 30] };
-    const mS = new THREE.Mesh(S.geo(), makeLit({ vcol: true, gradient: grad }));
+    // night: the structure keeps a faint cool lift so the bowl doesn't read as a black hole against the sky
+    const mS = new THREE.Mesh(S.geo(), makeLit({ vcol: true, gradient: grad, emissive: 0x101218 }));
+    // night: a soft floodlit wash over the field and lower seats
+    if (ctx.lightPool) for (const u of [-45, -15, 15, 45]) for (const v of [-22, 0, 22]) { const p = W(u, 0, v); ctx.lightPool(p[0], p[2], 30, 0.16); }
     const mK = new THREE.Mesh(K.geo(), makeLit({ vcol: true, map: seatTexture(THREE) }));
     const mX = new THREE.Mesh(X.geo(), makeLit({ vcol: true, map: fieldTexture(THREE) }));
     for (const m of [mS, mK, mX]) { m.matrixAutoUpdate = false; m.updateMatrix(); group.add(m); }
