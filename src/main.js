@@ -49,6 +49,10 @@ const PRESETS = {
 };
 const qName = () => (settings.quality === 'auto' ? (PHONE ? 'medium' : 'high') : settings.quality);
 const quality = { ...PRESETS[qName()] };
+// sun shadow map half-width; instanced casters (trees) further than 2.5x this from the camera skip the shadow pass
+// (covers the map's forward offset + corners + the culler's 20 m refresh step)
+const SHADOW_R = PHONE ? 60 : 85;
+quality.shadowCastR = SHADOW_R * 2.5;
 
 async function boot() {
   setLoad(0.02, 'Downloading the U District…');
@@ -379,8 +383,8 @@ async function boot() {
     camera.lookAt(p.x - Math.cos(yaw) * 0.5, p.y + 1.0, p.z + Math.sin(yaw) * 0.5);
   }
 
-  // sun shadows: off on Low, 1024 px / 60 m on phones, 2048 px / 85 m elsewhere
-  const shadows = initShadows(renderer, scene, { size: PHONE ? 1024 : 2048, radius: PHONE ? 60 : 85, strength: () => 1 - 0.65 * Math.min(1, TOD.rain) });
+  // sun shadows: off on Low, 1024 px / 60 m redrawn every other frame on phones, 2048 px / 85 m elsewhere
+  const shadows = initShadows(renderer, scene, { size: PHONE ? 1024 : 2048, radius: SHADOW_R, every: PHONE ? 2 : 1, strength: () => 1 - 0.65 * Math.min(1, TOD.rain) });
   shadows.enabled = qName() !== 'low';
   game.shadows = shadows;
   // optional Google Photorealistic 3D Tiles (src/gtiles.js): off unless the player turned it on with their own key

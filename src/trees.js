@@ -161,6 +161,7 @@ export function buildTrees(scene, world, spatial, quality, season = 'spring') {
   scene.add(group);
   const culler = new InstanceCuller();
   for (const ch of group.children) if (ch.isInstancedMesh) culler.add(ch, ch === trunks ? 260 : ch.name === 'petals' ? 220 : quality.treeRange || 700);
+  culler.shadowR = quality.shadowCastR || 0;
   return { group, count, cherry: pts.cherry, culler };
 }
 
@@ -218,15 +219,23 @@ export class InstanceCuller {
     mesh.frustumCulled = false;
     this.items.push({ mesh, all, pos, cols, n, r2: radius * radius });
   }
+  // shadowR: instances within this radius are written first and their count is left in mesh.userData.shadowCount,
+  // so the sun shadow pass (shadows.js) draws only the casters near its map instead of every tree out to the fog
   update(cam, force) {
     if (!force && cam.position.distanceToSquared(this.last) < 400) return;
     this.last.copy(cam.position);
-    const cx = cam.position.x, cz = cam.position.z;
+    const cx = cam.position.x, cz = cam.position.z, s2 = this.shadowR ? this.shadowR * this.shadowR : -1;
     for (const it of this.items) {
       const arr = it.mesh.instanceMatrix.array, ca = it.mesh.instanceColor ? it.mesh.instanceColor.array : null; let k = 0;
-      for (let i = 0; i < it.n; i++) {
-        const dx = it.pos[i * 3] - cx, dz = it.pos[i * 3 + 2] - cz; if (dx * dx + dz * dz > it.r2) continue;
-        arr.set(it.all.subarray(i * 16, i * 16 + 16), k * 16); if (ca && it.cols) { ca[k * 3] = it.cols[i * 3]; ca[k * 3 + 1] = it.cols[i * 3 + 1]; ca[k * 3 + 2] = it.cols[i * 3 + 2]; } k++;
+      const put = (i) => { arr.set(it.all.subarray(i * 16, i * 16 + 16), k * 16); if (ca && it.cols) { ca[k * 3] = it.cols[i * 3]; ca[k * 3 + 1] = it.cols[i * 3 + 1]; ca[k * 3 + 2] = it.cols[i * 3 + 2]; } k++; };
+      const d2 = (i) => { const dx = it.pos[i * 3] - cx, dz = it.pos[i * 3 + 2] - cz; return dx * dx + dz * dz; };
+      if (s2 > 0 && s2 < it.r2) {
+        for (let i = 0; i < it.n; i++) if (d2(i) <= s2) put(i);
+        it.mesh.userData.shadowCount = k;
+        for (let i = 0; i < it.n; i++) { const d = d2(i); if (d > s2 && d <= it.r2) put(i); }
+      } else {
+        for (let i = 0; i < it.n; i++) if (d2(i) <= it.r2) put(i);
+        delete it.mesh.userData.shadowCount;
       }
       it.mesh.count = k; it.mesh.instanceMatrix.needsUpdate = true; if (ca) it.mesh.instanceColor.needsUpdate = true;
     }

@@ -29,11 +29,12 @@ export function buildFarCity(scene, world, DET) {
     list.forEach(([x, y, z, sx, sz, sy, t], i) => { m.makeScale(sx, sy, sz); m.setPosition(x, y, z); im.setMatrixAt(i, m); im.setColorAt(i, c.setHSL(0.08 + t * 0.5, 0.08 + t * 0.1, 0.55 + t * 0.15)); });
     im.computeBoundingSphere(); im.name = name; scene.add(im); return im;
   };
-  mk(items, makeLit({ color: 0xc9c4ba }), 'farCity');
+  // far past the sun shadow map (and drawn whole by any frustum that touches it): never a shadow caster
+  mk(items, makeLit({ color: 0xc9c4ba }), 'farCity').userData.noCast = true;
   // downtown: backdrop haze instead of distance fog (it is ~6 km away, far past the fog wall, like Rainier)
   const dtMat = new THREE.ShaderMaterial({ uniforms: { ...U },
     vertexShader: `${GLSL_COMMON} varying vec3 vW; varying float vL; void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position,1.0); vW = w.xyz; vec3 n = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal); vL = 0.6 + 0.4 * max(dot(n, uSunDir), 0.0); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `${GLSL_COMMON} varying vec3 vW; varying float vL; void main(){ vec3 c = vec3(0.62, 0.66, 0.72) * vL * (uSunTint * 0.8 + 0.2); float win = step(0.5, fract(vW.y * 0.25)) * step(0.3, fract(vW.x * 0.2 + vW.z * 0.2)); c *= 0.9 + 0.1 * win; c += win * uNight * vec3(0.9, 0.75, 0.45) * 0.6; gl_FragColor = vec4(mix(c, horizonColor(vW - uCamPos), 0.58), 1.0); }` });
-  const dt = mk(tallItems, dtMat, 'downtown'); dt.frustumCulled = false;
+  const dt = mk(tallItems, dtMat, 'downtown'); dt.frustumCulled = false; dt.userData.noCast = true;
   return { count: items.length };
 }

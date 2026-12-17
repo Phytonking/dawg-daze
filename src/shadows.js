@@ -3,7 +3,8 @@
 // sun-facing surfaces, so walls already turned away from the sun are not darkened twice.
 // Casters: opaque meshes (buildings, landmarks, props, cars) draw with a plain depth material; alpha-tested leaf
 // cards (trees) draw with an alpha-tested depth material so canopies cast leafy shadows, not squares. Terrain, water,
-// sky, people and transparent things don't cast.
+// sky, people and transparent things don't cast. Instanced casters drawn by an InstanceCuller only draw their
+// instances near the map (userData.shadowCount); phones redraw the map every other frame (opts.every).
 import * as THREE from 'three';
 import { U } from './shared.js';
 
@@ -47,15 +48,17 @@ export function initShadows(renderer, scene, opts) {
   U.uShadowMap.value = rt.depthTexture;
   U.uShadowTexel.value = 1 / size;
 
-  let alpha = [], tick = 0;
+  let alpha = [], counted = [], tick = 0, frame = 0, stale = true;
+  const every = opts.every || 1;
   function classify() {
-    alpha = [];
+    alpha = []; counted = [];
     scene.traverse((o) => {
       o.layers.disable(L_PLAIN); o.layers.disable(L_ALPHA);
       if (!o.isMesh || o.userData.noCast) return;
       const m = o.material; if (!m || Array.isArray(m) || m.transparent || m.depthWrite === false || o.renderOrder < 0) return;
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       if (o.geometry.boundingSphere && o.geometry.boundingSphere.radius > 3000 && !o.isInstancedMesh) return; // sky dome etc.
+      if (o.isInstancedMesh) counted.push(o); // InstanceCuller puts the casters near the map first (userData.shadowCount)
       if (m.uniforms?.uAlphaTest?.value > 0 && m.uniforms.map?.value) { o.layers.enable(L_ALPHA); alpha.push(o); }
       else o.layers.enable(L_PLAIN);
     });
@@ -70,7 +73,10 @@ export function initShadows(renderer, scene, opts) {
       const sun = U.uSunDir.value;
       const k = api.enabled ? (1 - U.uNight.value) * THREE.MathUtils.smoothstep(sun.y, 0.04, 0.2) : 0;
       U.uShadowStr.value = k * opts.strength();
-      if (U.uShadowStr.value <= 0.01) return;
+      if (U.uShadowStr.value <= 0.01) { stale = true; return; }
+      // phones redraw the map every `every` frames (matrix and map always change together, so they stay in step)
+      if (!stale && ++frame % every) return;
+      stale = false;
       if (++tick % 120 === 0) classify(); // pick up meshes added later (season rebuilds, streamed chunks)
       // focus a little ahead of the camera so more of the visible ground is covered
       camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
@@ -86,6 +92,8 @@ export function initShadows(renderer, scene, opts) {
       const prevTarget = renderer.getRenderTarget(), prevOverride = scene.overrideMaterial, prevBg = scene.background, prevAuto = renderer.autoClear;
       scene.background = null;
       renderer.setRenderTarget(rt); renderer.autoClear = false; renderer.clear(false, true, false);
+      const counts = counted.map((o) => o.count);
+      counted.forEach((o) => { const c = o.userData.shadowCount; if (c !== undefined) o.count = Math.min(o.count, c); });
       cam.layers.set(L_PLAIN); scene.overrideMaterial = plain; renderer.render(scene, cam);
       scene.overrideMaterial = null;
       if (alpha.length) {
@@ -94,6 +102,7 @@ export function initShadows(renderer, scene, opts) {
         cam.layers.set(L_ALPHA); renderer.render(scene, cam);
         alpha.forEach((o, i) => { o.material = saved[i]; });
       }
+      counted.forEach((o, i) => { o.count = counts[i]; });
       scene.overrideMaterial = prevOverride; scene.background = prevBg; renderer.autoClear = prevAuto; renderer.setRenderTarget(prevTarget);
     },
   };
