@@ -2,8 +2,11 @@
 //  bell   — Beat the bell: sprint to a randomly chosen lecture hall before class starts.
 //  fetch  — Fetch frenzy: as many ball returns from Dubs as you can in 60 seconds.
 //  coffee — Coffee run: pick up an order at a café on the Ave and deliver it on campus before it goes cold.
+//  hunt   — Campus scavenger hunt (hunt.js): riddles about real landmarks, relaxed (no timer) or timed.
 // Start from the planner (J), or press E at an Ave café for a coffee run. Timers pause while a panel is open.
+// Games in EXT live in their own modules and implement start/update/end/render (+ optional hint, onEvent, modes).
 import { input } from './input.js';
+import { HUNT } from './hunt.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17,6 +20,8 @@ export const GAMES = {
   fetch: { name: 'Fetch frenzy', icon: '🎾', blurb: 'Throw the ball and get as many returns from Dubs as you can in 60 seconds.' },
   coffee: { name: 'Coffee run', icon: '☕', blurb: 'Pick up an order at a café on the Ave and deliver it on campus before it goes cold.' },
 };
+const EXT = { hunt: HUNT };
+for (const [k, X] of Object.entries(EXT)) GAMES[k] = X;
 export const FETCH_GOAL = 7;
 const FETCH_TIME = 60;
 const CAFES = ['Café On The Ave', 'Bulldog News & Cafe', 'Cafe Allegro', 'Cafe Solstice', 'The Ugly Mug'];
@@ -38,6 +43,7 @@ export class MiniGames {
     this.el = $('#mg');
   }
   get active() { return this.cur?.kind || null; }
+  get touch() { return input.touch; }
   pos() { return this.g.player.pos; }
   dist(a) { const p = this.pos(); return Math.hypot(a.x - p.x, a.z - p.z); }
   // Walking-route length over the path network (falls back to 1.45x straight line). Timers use this, not crow-flies
@@ -81,10 +87,15 @@ export class MiniGames {
         g.waypoint = { x: c.x, z: c.z, name: c.n };
         g.ui.toast(`Coffee run: head to ${c.n} on the Ave`, 3.5);
       }
+    } else if (EXT[kind]) {
+      const C = EXT[kind].start(this, opts); if (!C) return false;
+      this.cur = C;
     } else return false;
     this.render();
     return true;
   }
+  hint() { const C = this.cur, X = C && EXT[C.kind]; if (X?.hint) { X.hint(this, C); this.render(); } }
+  onEvent(type, data) { const C = this.cur, X = C && EXT[C.kind]; if (X?.onEvent) X.onEvent(this, C, type, data); }
   pickup() {
     const C = this.cur, g = this.g;
     const drops = Object.entries(this.bldg).map(([n, b]) => ({ n, ...b, d: this.dist(b) }));
@@ -126,16 +137,20 @@ export class MiniGames {
       if (this.atBuilding(C.to.n)) return this.end(true);
       if (live) C.t -= dt;
       if (C.t <= 0) return this.end(false);
+    } else if (EXT[C.kind]) {
+      const r = EXT[C.kind].update(this, C, dt, live);
+      if (r) return this.end(r === 'win');
     }
     this.render();
   }
   end(win, silent = false) {
     const C = this.cur, g = this.g, A = this.acts; this.cur = null;
-    if (g.waypoint && (C.hall || C.to || C.cafe) && [C.hall, C.to?.n, C.cafe?.n].includes(g.waypoint.name)) g.waypoint = null;
+    if (g.waypoint && (C.hall || C.to || C.cafe || C.wp) && [C.hall, C.to?.n, C.cafe?.n, C.wp].includes(g.waypoint.name)) g.waypoint = null;
     this.render();
     if (silent) return;
-    let pts = 0, later = false; // to-do credit lands after the result banner has been seen
-    if (C.kind === 'bell') {
+    let pts = 0, later = false, data; // to-do credit lands after the result banner has been seen
+    if (EXT[C.kind]) ({ pts = 0, later = false, data } = EXT[C.kind].end(this, C, win) || {});
+    else if (C.kind === 'bell') {
       if (win) { pts = 50 + Math.round(100 * C.t / C.t0); this.stats.bell++; g.ui.banner(`Made it with ${Math.ceil(C.t)} s to spare · +${pts} HP`, `${C.code} · ${C.hall}`); g.ui.toast('Press E at the doors to take your seat', 3.5); later = true; }
       else g.ui.banner('The bell rang · doors closed', 'Late! Try again from the planner (J)');
     } else if (C.kind === 'fetch') {
@@ -148,18 +163,26 @@ export class MiniGames {
       else g.ui.banner('The coffee went cold', 'Try another run on the Ave');
     }
     if (pts) { A.addHP(pts); A.renderTracker(); }
-    if (later) setTimeout(() => A.emit(C.kind), 3300);
+    if (later) setTimeout(() => A.emit(C.kind, data), 3300);
     save('dd.mg', this.stats);
   }
   render() {
     const el = this.el; if (!el) return;
     const C = this.cur;
     if (!C || (C.kind === 'coffee' && C.phase === 'pickup')) {
+      this.lastHTML = null;
       el.classList.toggle('on', !!C);
       if (C) el.innerHTML = `<div class="mg-h">☕ Coffee run</div><div class="mg-s">Pick up at <b>${esc(C.cafe.n)}</b> · ${Math.round(this.dist(C.cafe))} m</div>`;
       return;
     }
     el.classList.add('on');
+    el.classList.toggle('wide', !!EXT[C.kind]);
+    if (EXT[C.kind]) { // rewrite only on change, so a tap on the hint button isn't lost to a re-render
+      const html = EXT[C.kind].render(this, C); if (html === this.lastHTML) return;
+      el.innerHTML = this.lastHTML = html; el.querySelector('[data-mghint]')?.addEventListener('pointerdown', (e) => { e.preventDefault(); this.hint(); });
+      return;
+    }
+    this.lastHTML = null;
     const frac = Math.max(0, C.t / C.t0), low = C.t < 10;
     if (C.kind === 'bell') el.innerHTML = `<div class="mg-h">🔔 Beat the bell <b class="${low ? 'low' : ''}">${mmss(C.t)}</b></div><div class="mg-s">${esc(C.code)} · ${esc(C.hall)}</div><div class="mg-bar"><i style="width:${frac * 100}%"></i></div>`;
     else if (C.kind === 'fetch') el.innerHTML = `<div class="mg-h">🎾 Fetch frenzy <b class="${low ? 'low' : ''}">${mmss(C.t)}</b></div><div class="mg-s"><b>${C.n}</b> / ${FETCH_GOAL} returns · ${input.touch ? '● to throw' : 'F to throw'}</div><div class="mg-bar"><i style="width:${frac * 100}%"></i></div>`;
@@ -169,13 +192,16 @@ export class MiniGames {
   html() {
     const s = this.stats, C = this.cur;
     const rec = { bell: `${s.bell} made`, fetch: `best ${s.bestFetch}`, coffee: `${s.coffee} delivered` };
-    return `<div class="kick" style="margin-top:12px">Mini-games</div><div class="pl-games">${Object.entries(GAMES).map(([k, G]) =>
-      `<button data-mg="${k}" class="${C?.kind === k ? 'on' : ''}"><b>${G.icon} ${G.name}</b><span>${G.blurb}</span><em>${C?.kind === k ? 'Playing · tap to quit' : rec[k]}</em></button>`).join('')}</div>`;
+    return `<div class="kick" style="margin-top:12px">Mini-games</div><div class="pl-games">${Object.entries(GAMES).map(([k, G]) => {
+      const on = C?.kind === k, r = EXT[k] ? EXT[k].rec(s) : rec[k];
+      if (!G.modes || on) return `<button data-mg="${k}" class="${on ? 'on' : ''}"><b>${G.icon} ${G.name}</b><span>${G.blurb}</span><em>${on ? 'Playing · tap to quit' : r}</em></button>`;
+      return `<div class="pl-gm"><b>${G.icon} ${G.name}</b><span>${G.blurb}</span><em>${r}</em><div>${G.modes.map(([m, l]) => `<button data-mg="${k}" data-mode="${m}">${l}</button>`).join('')}</div></div>`;
+    }).join('')}</div>`;
   }
   bind(el) {
     el.querySelectorAll('[data-mg]').forEach((b) => b.onclick = () => {
       const k = b.dataset.mg; this.g.ui.closeAll();
-      if (this.cur?.kind === k) this.quit(); else this.start(k);
+      if (this.cur?.kind === k) this.quit(); else this.start(k, { mode: b.dataset.mode });
     });
   }
 }

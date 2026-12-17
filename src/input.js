@@ -10,7 +10,7 @@ const keys = new Set();
 let enabled = false;
 export function setInputEnabled(v) { enabled = v; if (!v) { keys.clear(); input.mx = input.mz = 0; } }
 
-const ACT = { Space: 'jump', KeyE: 'interact', KeyQ: 'whistle', KeyF: 'ball', KeyM: 'map', KeyP: 'passport', KeyJ: 'planner', Escape: 'menu', Tab: 'map', KeyT: 'time', KeyR: 'rain',
+const ACT = { Space: 'jump', KeyE: 'interact', KeyQ: 'whistle', KeyF: 'ball', KeyM: 'map', KeyP: 'passport', KeyJ: 'planner', Escape: 'menu', Tab: 'map', KeyT: 'time', KeyR: 'rain', KeyH: 'hint',
   Digit1: 'n1', Digit2: 'n2', Digit3: 'n3', Digit4: 'n4', Digit5: 'n5', Enter: 'interact' };
 
 export function initInput(canvas) {

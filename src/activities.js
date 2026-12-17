@@ -228,6 +228,7 @@ const GAME_TASKS = [
   { k: 'bell', n: 1, text: 'Beat the bell to a lecture' },
   { k: 'fetch', n: 1, text: `Get ${FETCH_GOAL} fetches from Dubs in a minute` },
   { k: 'coffee', n: 1, text: 'Deliver a hot coffee from the Ave' },
+  { k: 'hunt', n: 1, text: 'Solve a campus scavenger hunt' },
 ];
 const PTS = 100, ALL_BONUS = 250;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -279,6 +280,7 @@ export class Activities {
     return null;
   }
   emit(type, data) {
+    this.mg?.onEvent(type, data);
     if (this.day.date !== today()) { this.rollDay(); }
     let changed = false;
     for (const t of this.day.tasks) {
