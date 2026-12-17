@@ -3,6 +3,7 @@
 // multiple-choice questions; faster correct answers score more. Each lecture is graded and folded into the player's GPA.
 // The to-do list is rolled fresh each real day from a date seed and listens for game events (emit).
 import { PASSPORT } from './places.js';
+import { MiniGames, FETCH_GOAL } from './minigames.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -222,6 +223,12 @@ const EXTRAS = [
   { k: 'lecture', n: 2, text: 'Sit in on 2 lectures' },
   { k: 'stamp', n: 2, text: 'Collect 2 new passport stamps' },
 ];
+// one mini-game challenge per day (see minigames.js)
+const GAME_TASKS = [
+  { k: 'bell', n: 1, text: 'Beat the bell to a lecture' },
+  { k: 'fetch', n: 1, text: `Get ${FETCH_GOAL} fetches from Dubs in a minute` },
+  { k: 'coffee', n: 1, text: 'Deliver a hot coffee from the Ave' },
+];
 const PTS = 100, ALL_BONUS = 250;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
@@ -239,6 +246,7 @@ export class Activities {
     this.day = load('dd.todo', null);
     if (!this.day || this.day.date !== today()) this.rollDay();
     this.lec = null;
+    this.mg = new MiniGames(game, this);
     this.renderTracker();
   }
 
@@ -250,9 +258,11 @@ export class Activities {
     const left = VISITS.filter((v) => PASSPORT.some((p) => p.n === v));
     const v = left[Math.floor(r() * left.length)];
     const extras = shuffle(EXTRAS.filter((e) => e.k !== 'stamp' || this.g.stamps.size < PASSPORT.length), r).slice(0, 2);
+    const gameTask = GAME_TASKS[Math.floor(r() * GAME_TASKS.length)];
     this.day = { date: d, bonus: false, tasks: [
       { k: 'course', code: c.code, n: 1, have: 0, text: `Attend ${c.code} in ${c.hall}` },
       { k: 'visit', place: v, n: 1, have: 0, text: VISIT_TEXT[v] || `Visit ${v}` },
+      { ...gameTask, have: 0 },
       ...extras.map((e) => ({ ...e, have: 0 })),
     ] };
     save('dd.todo', this.day);
@@ -291,14 +301,16 @@ export class Activities {
     const g = this.g, el = $('#planner'), ts = this.day.tasks;
     const log = this.gpa.log.slice(-5).reverse();
     el.innerHTML = `<button class="close" data-close>✕</button><div class="kick">Today's to-do</div><h2>${ts.filter((t) => t.have >= t.n).length} / ${ts.length} done</h2>
-      <p>Finish items for <b>${PTS} Husky Points</b> each, and all of them for a ${ALL_BONUS} bonus. A new list every day. Tap one to set a waypoint.</p>
-      <div class="pl-list">${ts.map((t, i) => `<button class="pl ${t.have >= t.n ? 'ok' : ''}" data-i="${i}"><i>${t.have >= t.n ? '✔' : '○'}</i><span>${esc(t.text)}</span><em>${t.have >= t.n ? 'Done' : t.n > 1 ? `${t.have}/${t.n}` : 'Go ›'}</em></button>`).join('')}</div>
+      <p>Finish items for <b>${PTS} Husky Points</b> each, and all of them for a ${ALL_BONUS} bonus. A new list every day. Tap one to set a waypoint or start it.</p>
+      <div class="pl-list">${ts.map((t, i) => `<button class="pl ${t.have >= t.n ? 'ok' : ''}" data-i="${i}"><i>${t.have >= t.n ? '✔' : '○'}</i><span>${esc(t.text)}</span><em>${t.have >= t.n ? 'Done' : t.n > 1 ? `${t.have}/${t.n}` : GAME_TASKS.some((q) => q.k === t.k) ? 'Play ›' : 'Go ›'}</em></button>`).join('')}</div>
       <div class="pl-stats"><div><b>${this.hp}</b><small>Husky Points</small></div><div><b>${this.gpaText}</b><small>GPA · ${this.gpa.n} lecture${this.gpa.n === 1 ? '' : 's'}</small></div></div>
       ${log.length ? `<div class="kick" style="margin-top:12px">Recent lectures</div><div class="pl-log">${log.map((l) => `<div><span>${esc(l.code)}</span><span>${l.c}/${PER_LECTURE}</span><b>${l.gp.toFixed(1)}</b></div>`).join('')}</div>` : ''}
+      ${this.mg.html()}
       ${this.scheduleHTML()}`;
     el.classList.remove('hidden'); g.ui.open = 'planner';
     el.querySelector('[data-close]').onclick = () => g.ui.closeAll();
-    el.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { const t = ts[+b.dataset.i]; if (t.have >= t.n) return; const w = this.target(t); if (!w) return; g.waypoint = w; g.ui.closeAll(); g.ui.toast(`Waypoint: ${w.name}`); });
+    this.mg.bind(el);
+    el.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { const t = ts[+b.dataset.i]; if (t.have >= t.n) return; if (GAME_TASKS.some((q) => q.k === t.k)) { g.ui.closeAll(); this.mg.start(t.k); return; } const w = this.target(t); if (!w) return; g.waypoint = w; g.ui.closeAll(); g.ui.toast(`Waypoint: ${w.name}`); });
     el.querySelectorAll('[data-hall]').forEach((b) => b.onclick = () => { const h = this.halls[b.dataset.hall]; if (!h) return; g.waypoint = { x: h.x, z: h.z, name: b.dataset.hall }; g.ui.closeAll(); g.ui.toast(`Waypoint: ${b.dataset.hall}`); });
   }
   // which course meets in each hall during a given hour (halls with several courses rotate hourly)
@@ -366,6 +378,7 @@ export class Activities {
     this.renderTracker();
   }
   update(dt) {
+    this.mg.update(dt);
     const L = this.lec; if (!L) return;
     if (L.phase === 'q') {
       L.t -= dt;
