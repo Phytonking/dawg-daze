@@ -213,7 +213,7 @@ async function boot() {
       if (k === 'era') { post.setEra(v, quality.lines[v]); }
       if (k === 'quality') { Object.assign(quality, PRESETS[qName()]); if (game.shadows) game.shadows.enabled = qName() !== 'low'; post.scale = 1; post.setEra(settings.era, quality.lines[settings.era]); }
       if (k === 'rain') TOD.rain = +v;
-      if (k === 'season') { scene.remove(trees.group); trees = buildTrees(scene, world, spatial, quality, v); trees.culler.update(camera, true); game.season = v; TOD.dayOfYear = { spring: 85, summer: 180, autumn: 290, winter: 350 }[v]; }
+      if (k === 'season') { trees.dispose(); trees = buildTrees(scene, world, spatial, quality, v, false); /* same trunks: keep the first build's colliders */ trees.culler.update(camera, true); game.shadows?.reclassify(); game.season = v; TOD.dayOfYear = { spring: 85, summer: 180, autumn: 290, winter: 350 }[v]; }
       if (k === 'people') npcs.max = Math.min(+v, npcs.crowd.max);
       if (k === 'gtiles') game.gtiles?.setEnabled(v === 'on');
     },

@@ -52,6 +52,7 @@ export function initShadows(renderer, scene, opts) {
   const every = opts.every || 1;
   function classify() {
     alpha = []; counted = [];
+    const live = new Set();
     scene.traverse((o) => {
       o.layers.disable(L_PLAIN); o.layers.disable(L_ALPHA);
       if (!o.isMesh || o.userData.noCast) return;
@@ -59,9 +60,10 @@ export function initShadows(renderer, scene, opts) {
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       if (o.geometry.boundingSphere && o.geometry.boundingSphere.radius > 3000 && !o.isInstancedMesh) return; // sky dome etc.
       if (o.isInstancedMesh) counted.push(o); // InstanceCuller puts the casters near the map first (userData.shadowCount)
-      if (m.uniforms?.uAlphaTest?.value > 0 && m.uniforms.map?.value) { o.layers.enable(L_ALPHA); alpha.push(o); }
+      if (m.uniforms?.uAlphaTest?.value > 0 && m.uniforms.map?.value) { o.layers.enable(L_ALPHA); alpha.push(o); live.add(m); }
       else o.layers.enable(L_PLAIN);
     });
+    for (const [m, d] of alphaMats) if (!live.has(m)) { d.dispose(); alphaMats.delete(m); } // materials of removed meshes (season rebuilds)
   }
   classify();
 
