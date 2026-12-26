@@ -28,7 +28,6 @@ import { buildPiers } from './piers.js';
 import { buildContactAO } from './contactao.js';
 import { buildGables } from './gables.js';
 import { solidifyLandmarks } from './landsolid.js';
-import { GTiles } from './gtiles.js';
 import { Transit } from './transit.js';
 
 const params = new URLSearchParams(location.search);
@@ -409,12 +408,7 @@ async function boot() {
   const shadows = initShadows(renderer, scene, { size: PHONE ? 1024 : 2048, radius: SHADOW_R, every: PHONE ? 2 : 1, strength: () => 1 - 0.65 * Math.min(1, TOD.rain) });
   shadows.enabled = qName() !== 'low';
   game.shadows = shadows;
-  // Google Photorealistic 3D Tiles (src/gtiles.js) are the default look of the world (site key in src/gtiles_key.js);
-  // the game's own buildings remain underneath as colliders and as the fallback if tiles fail. ?classic skips them
-  // (the headless play check and snapshot tools use the classic world so they don't depend on Google).
-  const gtiles = game.gtiles = new GTiles({ scene, camera, renderer, post, game, phone: PHONE });
-  if (!params.has('classic') && (!SNAP || params.has('gtiles'))) gtiles.start();
-  function render() { gtiles.update(); shadows.update(camera, player.pos); post.render(scene, camera, U.uNight.value); }
+  function render() { shadows.update(camera, player.pos); post.render(scene, camera, U.uNight.value); }
   function loop(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     step(dt); render();
