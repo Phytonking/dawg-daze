@@ -236,6 +236,8 @@ export function makeLit(opts = {}) {
 }
 
 // Seeded RNG for deterministic scatter.
+/** Saturday or Sunday (game.weekday, 0 = Sunday): no lectures, no work hours */
+export const isWeekend = (weekday) => weekday === 0 || weekday === 6;
 export function rng(seed = 1) {
   let s = seed >>> 0 || 1;
   return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };

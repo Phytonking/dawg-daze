@@ -304,6 +304,7 @@ async function boot() {
       if (CLOCK_RATE[settings.clock]) { gameDt = dt * CLOCK_RATE[settings.clock]; TOD.hour = (TOD.hour + gameDt) % 24; }
       else if (settings.clock === 'real') { const h = clockReal(); gameDt = Math.max(0, h - TOD.hour) || dt / 3600; TOD.hour = h; }
     }
+    if (TOD.hour < game.hour - 12) game.weekday = (game.weekday + 1) % 7; // the clock passed midnight: next day (Fri night -> Saturday, no lectures)
     game.hour = TOD.hour;
     pollInput();
     if (state === 'play') {

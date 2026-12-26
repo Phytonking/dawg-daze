@@ -256,7 +256,7 @@ button { font: inherit; color: #fff; cursor: pointer; }
   #gtsave { min-height: 44px; }
   .set-row input[type=range] { height: 44px; }
   #passport .grid button { min-height: 44px; }
-  #osm { padding: 4px 2px; }
+  #osm { padding: 0 2px; bottom: calc(2px + var(--safe-b)); line-height: 12px; } /* in the gap under the button cluster, not behind it */
   /* resting joystick: smaller and tucked into the corner (it jumps to the thumb on touch), clear of the buttons */
   #stick { left: calc(18px + var(--safe-l)); bottom: calc(24px + var(--safe-b)); }
   #stick:not(.on) { transform: scale(.72); transform-origin: 0 100%; }
