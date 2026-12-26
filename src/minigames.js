@@ -72,7 +72,7 @@ export class MiniGames {
       if (!pool.length) pool = halls.sort((a, b) => a.d - b.d).slice(1, 4);
       const h = pick(pool), c = this.acts.courseAt(h.n);
       const p = this.pos(), t = Math.ceil(this.route(p.x, p.z, h.x, h.z) / 6 + 12); // sprint is 7.2 m/s: ~20% slack + 12 s
-      this.cur = { kind, hall: h.n, code: c?.code || 'Lecture', t, t0: t };
+      this.cur = { kind, hall: h.n, code: c ? `${c.code}${this.acts.weekend ? ' review' : ''}` : 'Lecture', t, t0: t };
       g.waypoint = { x: h.x, z: h.z, name: h.n };
       g.ui.banner(`Beat the bell · ${t} s`, `${this.cur.code} · ${h.n}`);
     } else if (kind === 'fetch') {

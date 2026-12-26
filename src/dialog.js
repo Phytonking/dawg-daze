@@ -2,6 +2,7 @@
 // rapport with the player. Options offered and the NPC's answers both depend on that state.
 import { GOALS, fmtHour } from './npc.js';
 import { infoFor, catLabel } from './places.js';
+import { isWeekend } from './shared.js';
 import { COURSES } from './activities.js';
 
 const pick = (arr, seed) => arr[Math.abs(Math.floor(seed)) % arr.length];
@@ -55,6 +56,7 @@ function tipFor(a, game, seed) {
   const w = A.target(t), p = a.p;
   if (t.k === 'course') {
     const c = COURSES.find((q) => q.code === t.code), mine = p.classes.find((q) => q.code === t.code);
+    if (isWeekend(game.weekday)) return { text: `No ${t.code} lecture on a weekend, but ${c.prof} runs a review session in ${c.hall}. Same questions, timed, so don't overthink.`, waypoint: w };
     return { text: `${t.code} meets in ${c.hall}. ${c.prof} is ${pick(['great', 'tough but fair', 'kind of hilarious'], seed)}${mine ? ` — wait, I'm in that one too, at ${fmtHour(mine.t)}! Sit with me.` : ', sit near the front.'} Questions get timed, so don't overthink.`, waypoint: w };
   }
   if (t.k === 'visit') return { text: pick([`You should go see ${t.place} today. Trust me.`, `Have you been to ${t.place} yet? It's worth it.`], seed) + ` I'll put it on your map.`, waypoint: w };
@@ -90,6 +92,7 @@ export function greeting(a, game) {
   else if (h >= 22 || h < 4) ctx.push(`Oh, hey. Late night, huh? I just left Odegaard.`, `Hey! Heading to the Ave for late-night teriyaki?`);
   else if (h >= 11.5 && h < 13.5) ctx.push(`Hey! It's lunch rush, the HUB is packed right now.`);
   if (game.weekday === 5) ctx.push(`Happy Friday! Any plans this weekend?`);
+  if (isWeekend(game.weekday)) ctx.push(`Campus is so quiet on the weekend. I kind of love it.`, game.weekday === 0 ? `Sunday scaries... I have a problem set due tomorrow.` : `Saturday! No class, no alarm.`);
   if (ctx.length && (seed % 2 === 0)) return pick(ctx, Math.floor(seed / 2) + Math.floor(h));
   return pick([`Hey! What's up?`, `Hi! I'm ${first}. ${p.major} ${p.year}.`, `Yo! Purple and gold, baby.`, `Hey there!`], seed);
 }
@@ -122,7 +125,7 @@ export function answer(id, a, game) {
       const where = g.dest.name === 'here' ? 'right here' : g.dest.name;
       text = g.goal === 'class' && g.cls ? `I've got ${g.cls.code}${g.cls.title ? ` (${g.cls.title})` : ''} in ${g.dest.name} — it starts at ${fmtHour(g.cls.t)}.`
         : a.act === 'queue' ? `Waiting in line at ${g.dest.name}. ${sayWhy(g, p, game).replace(/^./, (c) => c.toUpperCase())}.`
-        : a.act === 'frisbee' ? `Frisbee! Between classes is the best time for it.`
+        : a.act === 'frisbee' ? (isWeekend(game.weekday) ? `Frisbee! Best way to spend a weekend.` : `Frisbee! Between classes is the best time for it.`)
         : a.act === 'bench' ? `Just sitting here ${g.why}.`
         : a.act === 'lawn' ? `${a.spot?.pose === 4 ? 'Lying' : 'Sitting'} in the grass ${g.why}. ${game.season === 'spring' ? 'Cherry blossoms, sun, no lecture. Perfect.' : 'Seattle sun is rare, gotta use it.'}`
         : a.act === 'circle' ? `${g.why[0].toUpperCase() + g.why.slice(1)}.`

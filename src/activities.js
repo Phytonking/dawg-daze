@@ -5,6 +5,7 @@
 import { PASSPORT } from './places.js';
 import { MiniGames, FETCH_GOAL } from './minigames.js';
 import { Achievements } from './achievements.js';
+import { isWeekend } from './shared.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -232,6 +233,8 @@ const GAME_TASKS = [
   { k: 'hunt', n: 1, text: 'Solve a campus scavenger hunt' },
   { k: 'walk', n: 1, text: 'Take Dubs for a walk to the Quad' },
 ];
+// weekend wording for lecture tasks (the halls run review sessions on Saturday and Sunday)
+const WEEKEND_TEXT = { ace: 'Score 4/5 or better in a review session', lecture: 'Do 2 weekend review sessions', bell: 'Beat the clock to a review session' };
 const PTS = 100, ALL_BONUS = 250;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
@@ -258,6 +261,8 @@ export class Activities {
     this.renderTracker();
   }
 
+  get weekend() { return isWeekend(this.g.weekday); }
+
   // ---------- to-do ----------
   rollDay() {
     const d = today(), r = rng([...d].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7));
@@ -265,10 +270,11 @@ export class Activities {
     const c = courses[Math.floor(r() * courses.length)];
     const left = VISITS.filter((v) => PASSPORT.some((p) => p.n === v));
     const v = left[Math.floor(r() * left.length)];
-    const extras = shuffle(EXTRAS.filter((e) => e.k !== 'stamp' || this.g.stamps.size < PASSPORT.length), r).slice(0, 2);
-    const gameTask = GAME_TASKS[Math.floor(r() * GAME_TASKS.length)];
+    const wk = this.weekend; // no lectures on weekends: halls hold review sessions instead (same quiz, same GPA)
+    const extras = shuffle(EXTRAS.filter((e) => e.k !== 'stamp' || this.g.stamps.size < PASSPORT.length), r).slice(0, 2).map((e) => (wk && WEEKEND_TEXT[e.k] ? { ...e, text: WEEKEND_TEXT[e.k] } : e));
+    const gameTask0 = GAME_TASKS[Math.floor(r() * GAME_TASKS.length)], gameTask = wk && WEEKEND_TEXT[gameTask0.k] ? { ...gameTask0, text: WEEKEND_TEXT[gameTask0.k] } : gameTask0;
     this.day = { date: d, bonus: false, tasks: [
-      { k: 'course', code: c.code, n: 1, have: 0, text: `Attend ${c.code} in ${c.hall}` },
+      { k: 'course', code: c.code, n: 1, have: 0, text: wk ? `Join the ${c.code} review in ${c.hall}` : `Attend ${c.code} in ${c.hall}` },
       { k: 'visit', place: v, n: 1, have: 0, text: VISIT_TEXT[v] || `Visit ${v}` },
       { ...gameTask, have: 0 },
       ...extras.map((e) => ({ ...e, have: 0 })),
@@ -334,7 +340,8 @@ export class Activities {
   scheduleHTML() {
     const h = Math.floor(this.g.hour), fmt = (x) => { x = ((x % 24) + 24) % 24; return `${x % 12 || 12}${x < 12 ? 'am' : 'pm'}`; };
     const now = this.schedule(h), next = this.schedule(h + 1);
-    return `<div class="kick" style="margin-top:12px">Lectures now · ${fmt(h)}–${fmt(h + 1)} · tap for a waypoint</div><div class="pl-sched">${now.map((s) => {
+    const head = this.weekend ? `No lectures today (weekend) · review sessions open · tap for a waypoint` : `Lectures now · ${fmt(h)}–${fmt(h + 1)} · tap for a waypoint`;
+    return `<div class="kick" style="margin-top:12px">${head}</div><div class="pl-sched">${now.map((s) => {
       const n = next.find((q) => q.hall === s.hall), nx = n && n.c !== s.c ? n.c.code : null;
       return `<button data-hall="${esc(s.hall)}"><b>${esc(s.c.code)}</b><span>${esc(s.hall)}</span>${nx ? `<em>next: ${esc(nx)}</em>` : ''}</button>`;
     }).join('')}</div>`;
@@ -348,13 +355,13 @@ export class Activities {
     if (want) return cs.find((c) => c.code === want.code);
     return cs[Math.floor(this.g.hour) % cs.length]; // halls with two courses alternate by the hour (see schedule())
   }
-  promptFor(hall) { const c = this.courseAt(hall); return c ? `Sit in on ${c.code} · ${hall}` : null; }
+  promptFor(hall) { const c = this.courseAt(hall); return c ? `${this.weekend ? 'Weekend review:' : 'Sit in on'} ${c.code} · ${hall}` : null; }
   startLecture(hall) {
     const c = this.courseAt(hall); if (!c) return false;
     const r = rng((Date.now() & 0x7fffffff) ^ 0x9e3779b9);
     const qs = shuffle(c.qs, r).slice(0, PER_LECTURE).map(([q, ch, k]) => { const order = shuffle(ch.map((_, i) => i), r); return { q, ch: order.map((i) => ch[i]), k: order.indexOf(k) }; });
     const mates = shuffle(CLASSMATES, r).slice(0, 5).map((n) => ({ n, skill: 0.5 + r() * 0.4, s: 0 }));
-    this.lec = { c, hall, qs, i: -1, phase: 'intro', t: 0, score: 0, correct: 0, mates, picked: null, r };
+    this.lec = { c, hall, qs, i: -1, phase: 'intro', t: 0, score: 0, correct: 0, mates, picked: null, r, weekend: this.weekend };
     this.g.ui.open = 'lecture'; $('#lecture').classList.remove('hidden');
     this.renderLecture();
     return true;
@@ -401,7 +408,7 @@ export class Activities {
   close() { this.lec = null; $('#lecture').classList.add('hidden'); }
   renderLecture() {
     const L = this.lec, el = $('#lecture'), c = L.c;
-    const head = `<button class="close" data-close>✕</button><div class="kick">${esc(c.hall)} · ${esc(c.prof)}</div><h2>${esc(c.code)} <small>${esc(c.title)}</small></h2>`;
+    const head = `<button class="close" data-close>✕</button><div class="kick">${L.weekend ? 'Weekend review · ' : ''}${esc(c.hall)} · ${esc(c.prof)}</div><h2>${esc(c.code)} <small>${esc(c.title)}</small></h2>`;
     if (L.phase === 'intro') {
       el.innerHTML = `${head}<div class="lq-board">“${esc(c.intro)}”</div>
         <p>${PER_LECTURE} questions, ${Q_TIME} seconds each. Faster right answers score more. Your result counts toward your GPA.</p>
@@ -419,7 +426,7 @@ export class Activities {
       el.innerHTML = `${head}<div class="lq-end"><div><b>${L.correct}/${L.qs.length}</b><small>correct</small></div><div><b>${L.gp.toFixed(1)}</b><small>grade</small></div><div><b>#${rank}</b><small>of ${board.length}</small></div></div>
         <div class="lq-lb">${board.map((b, i) => `<div class="${b.me ? 'me' : ''}"><span>${i + 1}. ${esc(b.n)}</span><b>${b.s}</b></div>`).join('')}</div>
         <p>+${Math.round(L.score / 50)} Husky Points · GPA now <b>${this.gpaText}</b></p>
-        <button class="btn" data-go><span class="k">E</span>Leave lecture</button>`;
+        <button class="btn" data-go><span class="k">E</span>Leave ${L.weekend ? 'review' : 'lecture'}</button>`;
     }
     el.querySelector('[data-close]').onclick = () => this.g.ui.closeAll();
     el.querySelector('[data-go]')?.addEventListener('click', () => this.advance());

@@ -3,7 +3,7 @@
 // little inertia and noise), and paths there on the real footpath graph. Scores are kept so the player can ask
 // "why are you doing that?" and see the reasoning.
 import * as THREE from 'three';
-import { rng, hash2 } from './shared.js';
+import { rng, hash2, isWeekend } from './shared.js';
 import { ground, proj } from './data.js';
 import { Crowd, humanGeometry } from './character.js';
 import { COURSES } from './activities.js';
@@ -170,7 +170,7 @@ export class NPCs {
         out.push({ goal: 'eat', dest: fav.d, score: s, why: `hunger ${Math.round(N.hunger * 100)}%${meal > 0.5 ? ', it\'s mealtime' : ''}${p.favFood.includes(fav.d) ? ', a favourite spot' : ''}` }); } }
     // class (students): trumps everything once it's time to leave for it (see classDue)
     if (p.role === 'student') { const c = this.classDue(p, hour, px, pz); if (c) out.push({ goal: 'class', dest: c.where, cls: c, score: 1.6 - Math.max(0, hdiff(c.t, hour)) * 0.3, why: `${c.code} in ${c.where.name} at ${fmtHour(c.t)}` }); }
-    if ((p.role === 'professor' || p.role === 'staff') && p.work && hour > 8 && hour < 17) out.push({ goal: 'work', dest: p.work, score: 0.75, why: `work hours (${fmtHour(8)}–${fmtHour(17)})` });
+    if ((p.role === 'professor' || p.role === 'staff') && p.work && hour > 8 && hour < 17 && !isWeekend(game.weekday)) out.push({ goal: 'work', dest: p.work, score: 0.75, why: `work hours (${fmtHour(8)}–${fmtHour(17)})` });
     // study
     if (p.role === 'student') { const lib = near(this.D.study, 5); if (lib) {
       const s = N.study * T.studious * (day ? 1 : 0.5 + 0.5 * T.nightOwl) * (0.6 + 0.4 * distPen(lib.dist)) * (game.finals ? 1.5 : 1);
@@ -198,11 +198,12 @@ export class NPCs {
   lead(c, px, pz) { const d = Math.hypot(this.nav.x[c.where.node] - px, this.nav.z[c.where.node] - pz) * 1.3; return Math.min(0.75, Math.max(5 / 60, d / 1.3 * this.rate * 1.15 + 3 / 60)); }
   /** the class a student should be heading to now: from when they need to leave until 15 min after it starts */
   classDue(p, hour, px, pz) {
+    if (isWeekend(this.game?.weekday)) return null; // no lectures on Saturday or Sunday
     for (const c of p.classes) { const until = hdiff(c.t, hour); if (until > -0.25 && until < this.lead(c, px, pz)) return c; }
     return null;
   }
   /** the class a student is sitting in right now (started, not over) */
-  inSession(p, hour) { for (const c of p.classes) { const s = hdiff(hour, c.t); if (s >= 0 && s < CLASS_LEN) return c; } return null; }
+  inSession(p, hour) { if (isWeekend(this.game?.weekday)) return null; for (const c of p.classes) { const s = hdiff(hour, c.t); if (s >= 0 && s < CLASS_LEN) return c; } return null; }
   /** how close the player is to the Ave (m) */
   aveDist(x, z) { return z < AVE_Z1 ? Math.hypot(x - AVE_X, z - AVE_Z1) : z > AVE_Z0 ? Math.hypot(x - AVE_X, z - AVE_Z0) : Math.abs(x - AVE_X); }
 
@@ -298,7 +299,7 @@ export class NPCs {
     if (kind === 'lawn') {
       const l = A.lawnSpot(px, pz, r0, r1, R, 1.6); if (!l) return 0;
       const n = Math.min(room, 1 + Math.floor(R() * 3)), ang = R() * 6.28; let k = 0;
-      const why = R() < 0.5 ? 'enjoying the sun' : 'taking a break between classes', T = tm();
+      const why = R() < 0.5 ? 'enjoying the sun' : isWeekend(game.weekday) ? 'having a lazy weekend' : 'taking a break between classes', T = tm();
       for (let i = 0; i < n; i++) {
         const t = ang + i * 6.28 / n, x = l.x + Math.sin(t) * (n > 1 ? 0.9 : 0), z = l.z + Math.cos(t) * (n > 1 ? 0.9 : 0);
         if (!A.clear(x, z, 0.4)) continue; const p = this.takePersona(free, hour); if (!p) break; const a = this.placeAt(p, x, z, px, pz); if (!a) continue;
