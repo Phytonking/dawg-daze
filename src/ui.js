@@ -162,7 +162,6 @@ export class UI {
     const g = this.g, s = g.settings, el = $('#settings');
     const seg = (key, vals, labels) => `<span class="seg" data-key="${key}">${vals.map((v, i) => `<button data-v="${v}" class="${String(s[key]) === String(v) ? 'on' : ''}">${labels ? labels[i] : v}</button>`).join('')}</span>`;
     el.innerHTML = `<button class="close" data-close>✕</button><div class="kick">Options</div><h2>Settings</h2>
-      <div class="set-row"><span>Console era</span>${seg('era', ['ps2', 'ps3'], ['PS2', 'PS3'])}</div>
       <div class="set-row"><span>Quality</span>${seg('quality', ['low', 'medium', 'high', 'auto'], ['Low', 'Med', 'High', 'Auto'])}</div>
       <div class="set-row"><span>Time of day <b id="todv">${fmtHour(g.tod.hour)}</b></span><input type="range" min="0" max="23.9" step="0.1" value="${g.tod.hour}" id="todr"></div>
       <div class="set-row"><span>Clock</span>${seg('clock', ['real', 'campus', 'fast', 'frozen'], ['Real time', 'Campus pace', '1 min/s', 'Frozen'])}</div>

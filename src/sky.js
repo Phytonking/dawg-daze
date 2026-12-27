@@ -1,23 +1,27 @@
-// Sky dome, sun, time-of-day table (keyed by real solar elevation over Seattle), clouds, stars,
-// and the mountain backdrop: Mount Rainier at its true bearing down Rainier Vista, Olympics west, Cascades east.
+// Physically based sky and light. One atmosphere model (Preetham-style Rayleigh + Mie single scattering, after the
+// three.js Sky shader, MIT) drives everything: the sky dome, the sun and sky light that every shader receives
+// (shared.js twoTone), the fog/reflection colour (a small sky look-up texture sampled by horizonColor), and the
+// exposure the post pass uses. Sun position is the real solar position over Seattle; drizzle blends to a CIE
+// overcast sky. Mountain backdrop: Mount Rainier at its true bearing and size, Olympics west, Cascades east.
+//
+// Units: every light value here is LINEAR and HDR. Shaders work in display (gamma) space, so the uniforms they
+// multiply by are pre-encoded (pow 1/2.2) where needed; the post pass linearizes, exposes and tone-maps the frame.
 import * as THREE from 'three';
 import { U, GLSL_COMMON, rng } from './shared.js';
 import { proj } from './data.js';
 
 const LAT = 47.656;
-const C = (h) => new THREE.Color(h);
-// Keys by sun elevation (degrees). Seattle: hazy, cool, soft.
+// Time-of-day keys by sun elevation (degrees): only what the physical model can't give: fog distances and how much
+// of the night lighting (lamps, lit windows) is on.
 const KEYS = [
-  { e: -18, top: C(0x0b1330), mid: C(0x15224a), hor: C(0x2a3a66), horS: C(0x2e3d6a), sun: C(0x48578a), shade: C(0x34437a), bounce: C(0x050608), amb: C(0x141c34), fog: [80, 620], night: 1 },
-  { e: -6, top: C(0x1d2a5c), mid: C(0x3b4c86), hor: C(0x8c87b0), horS: C(0xd08a78), sun: C(0x6a6a96), shade: C(0x3e4a7c), bounce: C(0x0a0808), amb: C(0x101428), fog: [90, 700], night: 0.85 },
-  { e: 0, top: C(0x3a5ea8), mid: C(0x7f93c4), hor: C(0xe0b9a2), horS: C(0xffb070), sun: C(0xf0a070), shade: C(0x5a6290), bounce: C(0x1a0e06), amb: C(0x0c0c14), fog: [110, 820], night: 0.35 },
-  { e: 6, top: C(0x4a78c0), mid: C(0x92b0d8), hor: C(0xe9d2b8), horS: C(0xffd09a), sun: C(0xffcf96), shade: C(0x66739e), bounce: C(0x241408), amb: C(0x080808), fog: [130, 900], night: 0 },
-  { e: 18, top: C(0x4f84cc), mid: C(0x8fb6df), hor: C(0xcddbe4), horS: C(0xeee6d4), sun: C(0xfff1dc), shade: C(0x7b88ad), bounce: C(0x1e1408), amb: C(0x060606), fog: [140, 960], night: 0 },
-  { e: 40, top: C(0x4d86d0), mid: C(0x8ab6e2), hor: C(0xc8d8e4), horS: C(0xe4e6e2), sun: C(0xfffaf0), shade: C(0x7d8cb2), bounce: C(0x1c140a), amb: C(0x060606), fog: [150, 1000], night: 0 },
+  { e: -18, fog: [90, 1100], night: 1 },
+  { e: -6, fog: [110, 1300], night: 0.85 },
+  { e: 0, fog: [130, 1600], night: 0.35 },
+  { e: 6, fog: [150, 1900], night: 0 },
+  { e: 40, fog: [170, 2300], night: 0 },
 ];
-const OVERCAST = { top: C(0x8c96a4), mid: C(0xa6aeb8), hor: C(0xbfc5cc), horS: C(0xc9ccd0), sun: C(0xc8ccd2), shade: C(0xa2a8b4), bounce: C(0x0a0a0a), amb: C(0x0a0a0c) };
 
-export const TOD = { hour: 10.5, dayOfYear: 95, rain: 0, sunDir: new THREE.Vector3(), elev: 30, night: 0 };
+export const TOD = { hour: 10.5, dayOfYear: 95, rain: 0, sunDir: new THREE.Vector3(), elev: 30, night: 0, exposure: 1 };
 
 export function sunPosition(dayOfYear, hourLocal) {
   // Simple solar position (accurate to ~1 deg); Pacific Daylight Time in spring/summer.
@@ -43,77 +47,170 @@ function lerpKeys(e) {
   else if (e >= KEYS.at(-1).e) a = b = KEYS.at(-1);
   else for (let i = 0; i < KEYS.length - 1; i++) if (e >= KEYS[i].e && e <= KEYS[i + 1].e) { a = KEYS[i]; b = KEYS[i + 1]; break; }
   const t = a === b ? 0 : (e - a.e) / (b.e - a.e);
-  const L = (p) => a[p].clone().lerp(b[p], t);
-  return { top: L('top'), mid: L('mid'), hor: L('hor'), horS: L('horS'), sun: L('sun'), shade: L('shade'), bounce: L('bounce'), amb: L('amb'),
-    fog: [a.fog[0] + (b.fog[0] - a.fog[0]) * t, a.fog[1] + (b.fog[1] - a.fog[1]) * t], night: a.night + (b.night - a.night) * t };
+  return { fog: [a.fog[0] + (b.fog[0] - a.fog[0]) * t, a.fog[1] + (b.fog[1] - a.fog[1]) * t], night: a.night + (b.night - a.night) * t };
 }
 
-function cloudTexture() {
-  const W = 1024, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); const r = rng(99);
-  x.clearRect(0, 0, W, H);
-  for (let k = 0; k < 140; k++) {
-    const cx = r() * W, cy = H * (0.25 + r() * 0.6), s = 18 + r() * 46;
-    for (let j = 0; j < 9; j++) {
-      const px = cx + (r() - 0.5) * s * 3, py = cy + (r() - 0.5) * s * 0.6;
-      for (const off of [-W, 0, W]) {
-        const g = x.createRadialGradient(px + off, py, 1, px + off, py, s);
-        g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-        x.fillStyle = g; x.beginPath(); x.ellipse(px + off, py, s * 1.6, s * 0.7, 0, 0, 7); x.fill();
-      }
-    }
+// ---------------- atmosphere model (same maths in JS and GLSL) ----------------
+const TOTAL_RAYLEIGH = [5.804542996261093e-6, 1.3562911419845635e-5, 3.0265902468824876e-5];
+const MIE_CONST = [1.8399918514433978e14, 2.7798023919660528e14, 4.0790479543861094e14];
+const CUTOFF = 1.70, STEEP = 1.6, EE = 1000; // cutoff ~97 deg zenith: civil twilight lasts until the sun is ~6 deg down
+const MIE_G = 0.78;
+// Seattle: hazy marine air
+const TURBIDITY = 4.2, RAYLEIGH = 1.6, MIE_COEF = 0.006;
+
+function atmosphere(sunDir) {
+  const y = Math.max(-1, Math.min(1, sunDir.y));
+  const sunE = EE * Math.max(0, 1 - Math.exp(-((CUTOFF - Math.acos(y)) / STEEP)));
+  const sunfade = y > 0 ? 1 : Math.exp(y * 6);
+  const rc = RAYLEIGH - (1 - sunfade);
+  const betaR = TOTAL_RAYLEIGH.map((v) => v * rc);
+  const c = 0.2 * TURBIDITY * 10e-18;
+  const betaM = MIE_CONST.map((v) => 0.434 * c * v * MIE_COEF);
+  return { sunE, betaR, betaM, sunDir: sunDir.clone() };
+}
+const optical = (cosZ) => { const z = Math.acos(Math.max(0, cosZ)); return 1 / (Math.cos(z) + 0.15 * Math.pow(Math.max(93.885 - z * 180 / Math.PI, 1e-3), -1.253)); };
+/** linear in-scattered sky radiance (model units) toward unit direction d */
+function skyRadianceJS(A, d) {
+  const inv = optical(d.y), sR = 8.4e3 * inv, sM = 1.25e3 * inv;
+  const ct = d.x * A.sunDir.x + d.y * A.sunDir.y + d.z * A.sunDir.z;
+  const rPhase = (3 / (16 * Math.PI)) * (1 + Math.pow(ct * 0.5 + 0.5, 2));
+  const g2 = MIE_G * MIE_G, mPhase = (1 / (4 * Math.PI)) * ((1 - g2) / Math.pow(1 - 2 * MIE_G * ct + g2, 1.5));
+  const out = [0, 0, 0];
+  const horizonMix = Math.min(1, Math.max(0, Math.pow(1 - A.sunDir.y, 5)));
+  for (let i = 0; i < 3; i++) {
+    const bR = A.betaR[i], bM = A.betaM[i];
+    const Fex = Math.exp(-(bR * sR + bM * sM));
+    const ratio = (bR * rPhase + bM * mPhase) / (bR + bM);
+    let Lin = Math.pow(A.sunE * ratio * (1 - Fex), 1.5);
+    Lin *= 1 + (Math.pow(A.sunE * ratio * Fex, 0.5) - 1) * horizonMix;
+    out[i] = Lin * 0.04;
   }
-  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace;
-  t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; // no mips: avoids a seam line where the azimuth wraps (due south)
+  return out;
+}
+/** sun colour/irradiance through the atmosphere (model units, before calibration) */
+function sunIrradianceJS(A) {
+  const inv = optical(A.sunDir.y), sR = 8.4e3 * inv, sM = 1.25e3 * inv;
+  return A.betaR.map((bR, i) => A.sunE * Math.exp(-(bR * sR + A.betaM[i] * sM)));
+}
+// Hemisphere sample directions for sky irradiance (cosine weighted sum)
+const HEMI = [];
+for (let i = 0; i < 6; i++) for (let j = 0; j < 12; j++) {
+  const y = (i + 0.5) / 6, r = Math.sqrt(1 - y * y), a = (j + 0.5) / 12 * Math.PI * 2;
+  HEMI.push(new THREE.Vector3(Math.sin(a) * r, y, -Math.cos(a) * r));
+}
+function skyIrradianceJS(A) {
+  const s = [0, 0, 0];
+  for (const d of HEMI) { const L = skyRadianceJS(A, d); for (let i = 0; i < 3; i++) s[i] += L[i] * d.y; }
+  return s.map((v) => v * 2 * Math.PI / HEMI.length); // integral of L cos over the hemisphere (y-stratified: dω = 2π/N per sample, weight cosθ)
+}
+const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+// Calibration: on a clear late-spring midday the sun gives 1.35 and the sky 0.30 on a horizontal surface (about the
+// real 4-5 : 1 ratio). Everything else follows from the model.
+const CAL = (() => {
+  const d = new THREE.Vector3(0, Math.sin(55 * Math.PI / 180), -Math.cos(55 * Math.PI / 180));
+  const A = atmosphere(d);
+  return { sun: 1.35 / (lum(sunIrradianceJS(A)) * d.y), sky: 0.30 / lum(skyIrradianceJS(A)) };
+})();
+
+const SKY_GLSL = /* glsl */`
+uniform vec3 uAtmBetaR; uniform vec3 uAtmBetaM; uniform float uAtmSunE; uniform vec3 uAtmSun; uniform float uSkyCal;
+uniform float uOvercastK; uniform vec3 uOvercastZen; uniform vec3 uNightSky;
+float optLen(float cz){ float z = acos(max(cz, 0.0)); return 1.0 / (cos(z) + 0.15 * pow(max(93.885 - z * 57.29578, 1e-3), -1.253)); }
+// linear, calibrated sky radiance toward d (clear model blended toward overcast; night sky floor)
+vec3 skyRadiance(vec3 d){
+  float inv = optLen(d.y);
+  vec3 Fex = exp(-(uAtmBetaR * 8.4e3 * inv + uAtmBetaM * 1.25e3 * inv));
+  float ct = dot(d, uAtmSun);
+  float rPhase = 0.05968310 * (1.0 + pow(ct * 0.5 + 0.5, 2.0));
+  float g2 = ${(MIE_G * MIE_G).toFixed(5)};
+  float mPhase = 0.07957747 * ((1.0 - g2) / pow(1.0 - 2.0 * ${MIE_G.toFixed(3)} * ct + g2, 1.5));
+  vec3 ratio = (uAtmBetaR * rPhase + uAtmBetaM * mPhase) / (uAtmBetaR + uAtmBetaM);
+  vec3 Lin = pow(uAtmSunE * ratio * (1.0 - Fex), vec3(1.5));
+  Lin *= mix(vec3(1.0), pow(uAtmSunE * ratio * Fex, vec3(0.5)), clamp(pow(1.0 - uAtmSun.y, 5.0), 0.0, 1.0));
+  vec3 clear = Lin * 0.04 * uSkyCal;
+  // CIE overcast: zenith three times the horizon, no sun direction
+  vec3 oc = uOvercastZen * (1.0 + 2.0 * max(d.y, 0.0)) / 3.0;
+  return mix(clear, oc, uOvercastK) + uNightSky * (0.6 + 0.4 * max(d.y, 0.0));
+}`;
+
+// tileable value noise for the cloud layer (linear filtered + mipmapped, so fBm octaves are smooth)
+function cloudNoise() {
+  const N = 256, d = new Uint8Array(N * N * 4), r = rng(7177);
+  for (let i = 0; i < N * N; i++) { const v = (r() * 255) | 0; d[i * 4] = v; d[i * 4 + 1] = (r() * 255) | 0; d[i * 4 + 2] = 0; d[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return t;
 }
 
-export function createSky(scene) {
-  const skyU = {
-    ...U,
-    uSkyTop: { value: new THREE.Color() }, uSkyMid: { value: new THREE.Color() }, uSunColor: { value: new THREE.Color() },
-    uClouds: { value: cloudTexture() }, uCloudAmt: { value: 0.55 }, uOvercast: { value: 0 },
+export function createSky(scene, renderer) {
+  const atmU = {
+    uAtmBetaR: { value: new THREE.Vector3() }, uAtmBetaM: { value: new THREE.Vector3() }, uAtmSunE: { value: 0 }, uAtmSun: { value: new THREE.Vector3(0, 1, 0) },
+    uSkyCal: { value: CAL.sky * Math.PI }, /* radiance in the units surfaces are lit in (albedo x irradiance): pi x physical */ uOvercastK: { value: 0 }, uOvercastZen: { value: new THREE.Vector3() }, uNightSky: { value: new THREE.Vector3() },
   };
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(8000, 32, 16), new THREE.ShaderMaterial({
+  const skyU = { ...U, ...atmU, uCloudNoise: { value: cloudNoise() }, uCloudAmt: { value: 0.5 } };
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(8000, 48, 24), new THREE.ShaderMaterial({
     uniforms: skyU, side: THREE.BackSide, depthWrite: false,
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`,
-    fragmentShader: `${GLSL_COMMON}
-      uniform vec3 uSkyTop, uSkyMid, uSunColor; uniform sampler2D uClouds; uniform float uCloudAmt, uOvercast;
+    fragmentShader: `${GLSL_COMMON}${SKY_GLSL}
+      uniform sampler2D uCloudNoise; uniform float uCloudAmt;
+      float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 6; i++) { s += a * texture2D(uCloudNoise, p).r; p = mat2(1.6, 1.2, -1.2, 1.6) * p + 0.31; a *= 0.5; } return s; }
       varying vec3 vDir;
       void main(){
         vec3 d = normalize(vDir);
-        float h = clamp(d.y, -0.2, 1.0);
-        vec3 hor = horizonColor(d);
-        vec3 sky = h < 0.16 ? mix(hor, uSkyMid, smoothstep(0.0, 0.16, h)) : mix(uSkyMid, uSkyTop, smoothstep(0.16, 0.85, h));
-        float away = 0.5 - 0.5 * dot(normalize(d.xz + 1e-4), normalize(uSunDir.xz + 1e-4));
-        sky *= 1.0 - 0.10 * away * smoothstep(0.0, 0.5, h);
-        float c = max(dot(d, uSunDir), 0.0);
-        sky += uSunColor * (0.22 * pow(c, 8.0) + 0.35 * pow(c, 64.0)) * (1.0 - uOvercast * 0.8);
-        sky += uSunColor * smoothstep(0.9993, 0.9996, c) * 2.0 * (1.0 - uOvercast);
-        // clouds: painted panorama, coloured from the sky (shade = sky lightened)
-        float az = atan(d.x, -d.z) / 6.28318 + 0.5;
-        float el = clamp(h / 0.55, 0.0, 1.0);
-        vec4 cl = texture2D(uClouds, vec2(az * 2.0 + uTime * 0.0015, 1.0 - el));
-        float ca = cl.a * uCloudAmt * smoothstep(0.0, 0.08, h) * (1.0 - smoothstep(0.5, 1.0, el));
-        vec3 cloudCol = mix(mix(uSkyMid, vec3(1.0), 0.65), uSunColor, 0.25 * pow(c, 3.0)) * mix(1.0, 0.45, uNight);
-        // golden hour: low sun lights the cloud bottoms pink/orange (strongest toward the sun, lavender-grey away)
-        float gh = smoothstep(0.28, 0.03, uSunDir.y) * (1.0 - smoothstep(-0.02, -0.14, uSunDir.y)) * (1.0 - uOvercast);
-        vec3 glow = mix(vec3(0.78, 0.58, 0.72), mix(vec3(1.0, 0.52, 0.42), vec3(1.0, 0.76, 0.42), c), smoothstep(0.0, 0.7, c));
-        cloudCol = mix(cloudCol, glow * (0.55 + 0.6 * c), gh * (0.45 + 0.5 * c));
-        sky = mix(sky, cloudCol, clamp(ca + uOvercast * 0.0, 0.0, 1.0));
+        vec3 dd = vec3(d.x, max(d.y, 0.0), d.z);
+        vec3 L = skyRadiance(normalize(dd + vec3(0.0, 1e-3, 0.0)));
+        float h = d.y;
+        // the sun's disc (true angular size) and a tight aureole, both dimmed by the atmosphere and by overcast
+        float c = dot(d, uAtmSun);
+        float disc = smoothstep(0.99996, 0.99998, c);
+        L += uSunLin * (disc * 3200.0 + pow(max(c, 0.0), 900.0) * 6.0) * (1.0 - uOvercastK) * step(0.0, h);
+        // clouds: an fBm layer projected onto a flat cloud deck (so they shrink and crowd toward the horizon), lit
+        // like white Lambertian surfaces by the same sun and sky as the city; thick parts get darker undersides
+        float ca = 0.0;
+        if (h > 0.0) {
+          vec2 cp = d.xz / (h + 0.035) * 0.11 + vec2(uTime * 0.0009, uTime * 0.0004);
+          float n = fbm(cp * 0.16);
+          float cov = uCloudAmt;
+          ca = smoothstep(1.02 - cov, 1.32 - cov, n) * smoothstep(0.0, 0.10, h);
+          float thick = smoothstep(1.1 - cov, 1.55 - cov, n);
+          float fwd = pow(max(c, 0.0), 5.0);
+          vec3 cloud = (uSkyIrr * 0.95 + uSunLin * (0.30 + 1.3 * fwd) * (1.0 - 0.6 * thick)) * 0.8 * mix(1.0, 0.55, thick);
+          L = mix(L, cloud, ca * 0.94);
+        }
+        // below the horizon (behind the backdrop ridge): haze
+        if (h < 0.0) L = skyRadiance(normalize(vec3(d.x, 0.002, d.z))) * 0.85;
         // stars
         if (uNight > 0.05 && h > 0.05) {
-          vec2 g = d.xz / (d.y + 0.6) * 220.0;
-          float s = ihash(g); float tw = step(0.9965, s) * (0.6 + 0.4 * sin(uTime * 3.0 + s * 60.0));
-          sky += vec3(tw) * smoothstep(0.55, 0.95, uNight) * (1.0 - uOvercast) * smoothstep(0.05, 0.3, h);
+          vec2 g = d.xz / (d.y + 0.6) * 260.0;
+          float s = ihash(g); float tw = step(0.9972, s) * (0.6 + 0.4 * sin(uTime * 3.0 + s * 60.0));
+          L += vec3(0.9, 0.95, 1.0) * tw * 0.012 * smoothstep(0.6, 0.98, uNight) * (1.0 - uOvercastK) * smoothstep(0.05, 0.3, h) * (1.0 - ca);
         }
-        sky = mix(sky, mix(uHorizon, uSkyMid, smoothstep(-0.05, 0.5, h)), uOvercast * 0.85);
-        gl_FragColor = vec4(sky, 1.0);
+        gl_FragColor = vec4(pow(max(L, 0.0), vec3(1.0 / 2.2)), 1.0);
       }`,
   }));
   dome.renderOrder = -10; dome.frustumCulled = false;
   scene.add(dome);
 
-  // --- Mountain backdrop ---
+  // ---- sky look-up texture: gamma-encoded radiance over the upper hemisphere (u = azimuth, v = sqrt(sin elevation)).
+  // horizonColor() in every shader samples it for fog (aerial perspective) and reflections, so haze always matches the sky.
+  const LW = 128, LH = 32;
+  const lut = new THREE.WebGLRenderTarget(LW, LH, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, generateMipmaps: false });
+  lut.texture.wrapS = THREE.RepeatWrapping;
+  const lutMat = new THREE.ShaderMaterial({
+    uniforms: { ...U, ...atmU }, depthTest: false, depthWrite: false,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: `${GLSL_COMMON}${SKY_GLSL} varying vec2 vUv;
+      void main(){ float a = (vUv.x - 0.5) * 6.2831853; float y = max(vUv.y * vUv.y, 0.002); float r = sqrt(1.0 - y * y);
+        vec3 d = vec3(sin(a) * r, y, -cos(a) * r);
+        gl_FragColor = vec4(pow(max(skyRadiance(d), 0.0), vec3(1.0 / 2.2)), 1.0); }`,
+  });
+  const lutGeo = new THREE.BufferGeometry(); lutGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const lutQuad = new THREE.Mesh(lutGeo, lutMat); lutQuad.frustumCulled = false;
+  const lutScene = new THREE.Scene(); lutScene.add(lutQuad);
+  const lutCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  U.uSkyLut.value = lut.texture;
+  let lutKey = '';
+
+  // --- Mountain backdrop (true angular size: from Seattle Rainier rises ~1.5 degrees over the horizon) ---
   const R = 6200;
   const [rx, rz] = proj(46.8529, -121.7604);
   const rainierAz = Math.atan2(rx, -rz); // from north, clockwise
@@ -123,39 +220,39 @@ export function createSky(scene) {
     // Olympics (west, az ~ 260-330 deg) and Cascades (east, az ~ 40-140 deg). Heights in metres at radius R.
     const deg = (az * 180 / Math.PI + 360) % 360;
     const bump = (c, w, hgt) => hgt * Math.exp(-((deg - c) ** 2) / (2 * w * w));
-    let hh = 18 + 10 * Math.sin(az * 9.0) + 6 * Math.sin(az * 23.0);
-    hh += bump(295, 28, 150) * (0.75 + 0.25 * Math.sin(az * 41));
-    hh += bump(85, 50, 95) * (0.7 + 0.3 * Math.sin(az * 37));
+    let hh = 12 + 7 * Math.sin(az * 9.0) + 4 * Math.sin(az * 23.0) + 2.5 * Math.sin(az * 61.0);
+    hh += bump(295, 28, 105) * (0.75 + 0.25 * Math.sin(az * 41)) * (0.85 + 0.15 * Math.sin(az * 97));
+    hh += bump(85, 50, 62) * (0.7 + 0.3 * Math.sin(az * 37)) * (0.85 + 0.15 * Math.sin(az * 89));
     return hh;
   };
-  const segs = 256, pos = [], col = [], idx = [];
+  const segs = 512, pos = [], col = [], idx = [];
   for (let i = 0; i <= segs; i++) {
     const az = i / segs * Math.PI * 2;
     const x = Math.sin(az) * R, z = -Math.cos(az) * R, hh = ridgeH(az);
     pos.push(x, -80, z, x, hh, z);
-    const snow = hh > 120 ? 1 : 0;
-    col.push(0.35, 0.42, 0.5, snow ? 0.92 : 0.5, snow ? 0.94 : 0.58, snow ? 1 : 0.66);
+    const snow = hh > 85 ? Math.min(1, (hh - 85) / 25) : 0;
+    col.push(0.22, 0.27, 0.30, 0.30 + 0.62 * snow, 0.34 + 0.6 * snow, 0.38 + 0.58 * snow);
     if (i < segs) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   }
   const rg = new THREE.BufferGeometry();
   rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   rg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   rg.setIndex(idx);
-  // Rainier: a broad snow cone, true angular size.
-  const peakH = 4392 * scale * 2.7, baseR = 22000 * scale * 1.7; // exaggerated ~2.5x, as console-era backdrops were
+  // Rainier: a broad snow cone at its true size
+  const peakH = 4392 * scale, baseR = 22000 * scale;
   const cone = [], ccol = [], cidx = [];
-  const ring = 40, rings = 6;
+  const ring = 64, rings = 10;
   const cx = Math.sin(rainierAz) * R * 0.98, cz = -Math.cos(rainierAz) * R * 0.98;
   const rnd = rng(4392);
   for (let j = 0; j <= rings; j++) {
     const t = j / rings; // 0 base .. 1 top
     for (let i = 0; i < ring; i++) {
       const a = i / ring * Math.PI * 2;
-      const rr = baseR * Math.pow(1 - t, 1.35) * (1 + (rnd() - 0.5) * 0.18 * (1 - t)) + (j === rings ? baseR * 0.04 : 0);
-      const y = -60 + peakH * (t === 1 ? 1 : (1 - Math.pow(1 - t, 1.6))) * (j === rings ? 1 : 0.97);
+      const rr = baseR * Math.pow(1 - t, 1.25) * (1 + (rnd() - 0.5) * 0.22 * (1 - t)) + (j === rings ? baseR * 0.05 : 0);
+      const y = -60 + peakH * (t === 1 ? 1 : (1 - Math.pow(1 - t, 1.7))) * (j === rings ? 1 : 0.97);
       cone.push(cx + Math.cos(a) * rr, y, cz + Math.sin(a) * rr);
-      const snow = t > 0.28 ? 1 : t > 0.15 ? 0.6 : 0;
-      ccol.push(0.38 + 0.6 * snow, 0.44 + 0.54 * snow, 0.52 + 0.48 * snow);
+      const snow = t > 0.3 ? 1 : t > 0.18 ? 0.55 + 0.45 * rnd() : 0;
+      ccol.push(0.24 + 0.68 * snow, 0.28 + 0.65 * snow, 0.32 + 0.64 * snow);
     }
   }
   for (let j = 0; j < rings; j++) for (let i = 0; i < ring; i++) { const a = j * ring + i, b = j * ring + (i + 1) % ring, c2 = a + ring, d2 = b + ring; cidx.push(a, c2, b, b, c2, d2); }
@@ -163,18 +260,19 @@ export function createSky(scene) {
   cg.setAttribute('position', new THREE.Float32BufferAttribute(cone, 3));
   cg.setAttribute('color', new THREE.Float32BufferAttribute(ccol, 3));
   cg.setIndex(cidx); cg.computeVertexNormals();
+  // distant mountains: lit by the same sun and sky, then mostly hidden in ~60-90 km of haze (aerial perspective)
   const backMat = new THREE.ShaderMaterial({
-    uniforms: { ...U, uSunColor: skyU.uSunColor, uOvercast: skyU.uOvercast },
+    uniforms: { ...U, uOvercastK: atmU.uOvercastK },
     vertexColors: true, depthWrite: true, side: THREE.DoubleSide,
-    vertexShader: `${GLSL_COMMON} varying vec3 vC; varying vec3 vW; varying float vL;
+    vertexShader: `${GLSL_COMMON} varying vec3 vC; varying vec3 vW; varying vec3 vL;
       void main(){ vC = color; vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz - modelMatrix[3].xyz;
-        vL = 0.55 + 0.45 * max(dot(normalize(normal), normalize(uSunDir + vec3(0.0,0.3,0.0))), 0.0);
+        vL = twoTone(normalize(normal + vec3(0.0, 0.25, 0.0)), 1.0);
         gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `${GLSL_COMMON} uniform vec3 uSunColor; uniform float uOvercast; varying vec3 vC; varying vec3 vW; varying float vL;
+    fragmentShader: `${GLSL_COMMON} uniform float uOvercastK; varying vec3 vC; varying vec3 vW; varying vec3 vL;
       void main(){ vec3 hor = horizonColor(vW);
-        vec3 c = vC * mix(vec3(0.65,0.72,0.9), uSunTint, vL) ;
-        c = mix(c, hor, mix(0.36, 0.92, uOvercast) - 0.14 * smoothstep(100.0, 600.0, vW.y));
-        gl_FragColor = vec4(c, 1.0); }`,
+        vec3 c = vC * vL;
+        float haze = mix(0.62, 0.97, uOvercastK) - 0.22 * smoothstep(60.0, 260.0, vW.y);
+        gl_FragColor = vec4(mix(c, hor, haze), 1.0); }`,
   });
   const back = new THREE.Group();
   const ridge = new THREE.Mesh(rg, backMat); ridge.geometry.computeVertexNormals();
@@ -183,33 +281,67 @@ export function createSky(scene) {
   ridge.frustumCulled = rainier.frustumCulled = false;
   scene.add(back);
 
+  const enc = (v) => Math.pow(Math.max(v, 0), 1 / 2.2);
+  let expoSmooth = 1;
   function update(camera, dt) {
     const s = sunPosition(TOD.dayOfYear, TOD.hour);
     const elDeg = s.el * 180 / Math.PI;
     TOD.elev = elDeg;
     const k = lerpKeys(elDeg);
-    const rain = TOD.rain;
-    const oc = rain * 0.85;
-    const mixC = (c, o) => c.lerp(o.clone().multiplyScalar(0.25 + 0.75 * Math.max(0.15, 1 - k.night)), oc);
-    mixC(k.top, OVERCAST.top); mixC(k.mid, OVERCAST.mid); mixC(k.hor, OVERCAST.hor); mixC(k.horS, OVERCAST.horS);
-    k.sun.lerp(OVERCAST.sun.clone().multiplyScalar(Math.max(0.3, 1 - k.night)), oc); k.shade.lerp(OVERCAST.shade.clone().multiplyScalar(Math.max(0.3, 1 - k.night)), oc);
-    // Light comes from the sun by day, the moon (opposite-ish, high) by night.
-    const d = elDeg > -4 ? s.dir.clone() : new THREE.Vector3(-s.dir.x, Math.max(0.35, -s.dir.y), -s.dir.z).normalize();
-    if (elDeg > -4 && d.y < 0.05) d.y = 0.05;
+    const rain = TOD.rain, oc = Math.min(1, rain * 0.95);
+    const A = atmosphere(s.dir);
+    // ---- light ----
+    const sunRaw = sunIrradianceJS(A).map((v) => v * CAL.sun);
+    const skyRaw = skyIrradianceJS(A).map((v) => v * CAL.sky);
+    // overcast: the sun is diffused into the sky (about a third of the clear-sky total gets through)
+    const total = lum(sunRaw) * Math.max(s.dir.y, 0) + lum(skyRaw);
+    const ocSky = total * 0.42;
+    // night: moonlight (a fixed, quarter-ish moon) and the city-glow sky; fades in as the twilight sky fades out
+    const nightK = THREE.MathUtils.smoothstep(-elDeg, 4, 14);
+    const moon = [0.030, 0.037, 0.052], nightSky = [0.008, 0.0095, 0.014];
+    const sunLin = sunRaw.map((v, i) => v * (1 - oc) * (elDeg > -4 ? 1 : 0) + moon[i] * nightK * (1 - oc * 0.8));
+    const ocCol = [0.92, 0.97, 1.05];
+    const skyGrey = lum(skyRaw);
+    const skyLin = skyRaw.map((v, i) => (v * 0.75 + skyGrey * 0.25) * (1 - oc) + ocSky * ocCol[i] * oc + nightSky[i] * nightK * 2.2); // a little less blue than the pure model: haze, buildings and trees fill in
+    // ground bounce: the ground (~0.18 albedo) reflecting what falls on it
+    const gndLin = [0, 1, 2].map((i) => 0.16 * (sunLin[i] * Math.max(s.dir.y, 0.05) + skyLin[i]) * [1.05, 1.0, 0.92][i]);
+    U.uSunLin.value.set(...sunLin); U.uSkyIrr.value.set(...skyLin); U.uGndIrr.value.set(...gndLin);
+    // light direction: the sun by day, the moon (high, opposite-ish) by night
+    const d = elDeg > -4 ? s.dir.clone() : new THREE.Vector3(-s.dir.x, Math.max(0.45, -s.dir.y), -s.dir.z).normalize();
+    if (elDeg > -4 && d.y < 0.03) d.y = 0.03;
     d.normalize();
-    TOD.sunDir.copy(d);
-    U.uSunDir.value.copy(d);
-    U.uSunTint.value.copy(k.sun); U.uShadeMul.value.copy(k.shade); U.uBounce.value.copy(k.bounce); U.uSkyAmb.value.copy(k.amb);
-    U.uHorizon.value.copy(k.hor); U.uHorizonSun.value.copy(k.horS);
-    const fogK = 1 - 0.45 * rain;
-    U.uFog.value.set(k.fog[0] * fogK, k.fog[1] * fogK, 0.86 + 0.08 * rain, 0.18 + 0.2 * rain);
+    TOD.sunDir.copy(d); U.uSunDir.value.copy(d);
+    // legacy display-space tints for shaders that colour things directly (water, far city, fountains)
+    const sl = Math.max(lum(sunLin), 1e-4), kl = Math.max(lum(skyLin), 1e-4);
+    U.uSunTint.value.setRGB(...sunLin.map((v) => Math.min(1.1, enc(v / 1.35))));
+    U.uShadeMul.value.setRGB(...skyLin.map((v) => Math.min(1, enc(v / 0.3) * 0.7)));
+    U.uBounce.value.setRGB(...gndLin.map((v) => enc(v) * 0.2)); U.uSkyAmb.value.setRGB(0, 0, 0);
+    // ---- sky model uniforms ----
+    atmU.uAtmBetaR.value.set(...A.betaR); atmU.uAtmBetaM.value.set(...A.betaM); atmU.uAtmSunE.value = A.sunE; atmU.uAtmSun.value.copy(s.dir);
+    atmU.uOvercastK.value = oc;
+    atmU.uOvercastZen.value.set(...ocCol.map((c) => c * ocSky * 1.29 * (1 - nightK * 0.9))); // CIE overcast: zenith = 1.29 x mean
+    atmU.uNightSky.value.set(...nightSky.map((v) => v * nightK * 1.6));
+    // horizon colours (encoded) for anything that still reads them directly
+    const hor = (az) => { const dd = new THREE.Vector3(Math.sin(az), 0.03, -Math.cos(az)).normalize(); const Lc = skyRadianceJS(A, dd).map((v, i) => v * CAL.sky * Math.PI * (1 - oc) + ocSky * ocCol[i] * 1.29 / 3 * oc + nightSky[i] * nightK); return Lc.map(enc); };
+    U.uHorizon.value.setRGB(...hor(s.az + Math.PI)); U.uHorizonSun.value.setRGB(...hor(s.az));
+    // ---- fog, wetness, night lighting ----
+    const fogK = 1 - 0.5 * rain;
+    U.uFog.value.set(k.fog[0] * fogK, k.fog[1] * fogK, 0.9 + 0.06 * rain, 0.05 + 0.15 * rain);
     U.uNight.value = Math.max(k.night, rain * 0.3 * (elDeg < 10 ? 1 : 0));
     U.uWet.value += ((rain > 0.2 ? 1 : 0) - U.uWet.value) * Math.min(1, dt * 0.2);
     TOD.night = k.night;
-    skyU.uSkyTop.value.copy(k.top); skyU.uSkyMid.value.copy(k.mid);
-    skyU.uSunColor.value.copy(k.sun).multiplyScalar(elDeg > -3 ? 1 : 0);
-    skyU.uOvercast.value = oc;
-    skyU.uCloudAmt.value = 0.68 + 0.3 * rain;
+    // ---- exposure: the eye adapts, but only partly (night stays night, overcast stays a bit grey) ----
+    const E = sl * Math.max(s.dir.y, 0.15) * (elDeg > -4 ? 1 : 0.4) + kl;
+    const target = Math.min(4.2, Math.max(0.55, Math.pow(1.4 / Math.max(E, 1e-4), 0.62)));
+    expoSmooth += (target - expoSmooth) * Math.min(1, dt * 1.5 + (expoSmooth === 1 ? 1 : 0));
+    TOD.exposure = expoSmooth;
+    skyU.uCloudAmt.value = 0.42 + 0.5 * rain; // coverage: scattered cumulus on a dry day, closed deck in drizzle
+    // ---- re-render the sky LUT when the sun or weather changed ----
+    const key = `${s.dir.x.toFixed(3)},${s.dir.y.toFixed(3)},${oc.toFixed(2)},${nightK.toFixed(2)}`;
+    if (key !== lutKey && renderer) {
+      lutKey = key;
+      const prev = renderer.getRenderTarget(); renderer.setRenderTarget(lut); renderer.render(lutScene, lutCam); renderer.setRenderTarget(prev);
+    }
     dome.position.copy(camera.position);
     back.position.set(camera.position.x, 0, camera.position.z);
   }
