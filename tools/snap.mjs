@@ -1,5 +1,5 @@
 // Snapshot the game from a viewpoint. Usage:
-//   node tools/snap.mjs --port 5173 --x 0 --z 0 --yaw 0 --pitch 0.15 --dist 4.6 --hour 11 --era ps2 --out labs/snap.png [--w 1280 --h 720] [--free 1 --y 30 | --free 1 --agl 6 (height above local ground)]
+//   node tools/snap.mjs --port 5173 --x 0 --z 0 --yaw 0 --pitch 0.15 --dist 4.6 --hour 11 --out labs/snap.png [--w 1280 --h 720] [--free 1 --y 30 | --free 1 --agl 6 (height above local ground)]
 // --free 1 puts a free camera at (x, y, z) looking along yaw/pitch instead of the third-person rig.
 // Prints the console errors, WebGL error and bench numbers after the shot.
 import { chromium } from 'playwright';
@@ -27,7 +27,7 @@ if (a.id) {
   Object.assign(a, { x: mx + ox * d, z: mz + oz * d, yaw: Math.atan2(-ox, -oz), pitch: a.pitch ?? -Math.min(0.35, Math.atan2(b.h * 0.5, d)), free: 1, agl: a.agl ?? 1.7 });
 }
 const port = a.port || 5173, w = +(a.w || 1280), h = +(a.h || 720);
-const q = new URLSearchParams({ snap: 1, x: a.x || 0, z: a.z || 0, yaw: a.yaw || 0, pitch: a.pitch || 0.15, dist: a.dist || 4.6, hour: a.hour || 11, era: a.era || 'ps2', ...(a.free ? (a.agl !== undefined ? { free: 1, agl: a.agl } : { free: 1, y: a.y || 20 }) : {}), ...(a.season ? { season: a.season } : {}), ...(a.rain ? { rain: a.rain } : {}) });
+const q = new URLSearchParams({ snap: 1, x: a.x || 0, z: a.z || 0, yaw: a.yaw || 0, pitch: a.pitch || 0.15, dist: a.dist || 4.6, hour: a.hour || 11, ...(a.free ? (a.agl !== undefined ? { free: 1, agl: a.agl } : { free: 1, y: a.y || 20 }) : {}), ...(a.season ? { season: a.season } : {}), ...(a.rain ? { rain: a.rain } : {}) });
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: w, height: h } });
 const errors = [];

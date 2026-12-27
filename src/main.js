@@ -40,14 +40,16 @@ const frame = () => new Promise((r) => setTimeout(r, 0));
 // game hours per real second: 'fast' 1 s = 1 game min; 'campus' 1 s = 10 game s, slow enough to watch the class rhythm
 const CLOCK_RATE = { fast: 1 / 60, campus: 1 / 360 };
 const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
-const DEFAULTS = { era: 'ps2', quality: 'auto', clock: 'fast', season: 'spring', rain: '0', people: PHONE ? '30' : '50', sens: 1, transit: 'live' };
+const DEFAULTS = { quality: 'auto', clock: 'fast', season: 'spring', rain: '0', people: PHONE ? '30' : '50', sens: 1, transit: 'live' };
 let settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('dd.settings') || '{}')); } catch { /* */ }
-for (const k of ['era', 'season', 'rain', 'hour']) if (params.has(k) && k !== 'hour') settings[k] = params.get(k);
+for (const k of ['season', 'rain', 'hour']) if (params.has(k) && k !== 'hour') settings[k] = params.get(k);
 const PRESETS = {
-  low: { lines: { ps2: 360, ps3: 540 }, terrainNear: 300, treeRange: 450, treeDensity: 0.55, groundTex: 2048 },
-  medium: { lines: { ps2: 448, ps3: 640 }, terrainNear: 380, treeRange: 600, treeDensity: 0.8, groundTex: PHONE ? 2048 : 4096 },
-  high: { lines: { ps2: 480, ps3: 720 }, terrainNear: 450, treeRange: 750, treeDensity: 1.0, groundTex: PHONE ? 2048 : 4096 },
+  // pr: render pixels per CSS pixel (capped by the screen's devicePixelRatio); msaa: 4x multisampling (else FXAA);
+  // ao: screen-space ambient occlusion
+  low: { pr: 0.75, msaa: 0, ao: false, terrainNear: 300, treeRange: 450, treeDensity: 0.55, groundTex: 2048 },
+  medium: { pr: PHONE ? 1.25 : 1, msaa: 0, ao: !PHONE, terrainNear: 380, treeRange: 600, treeDensity: 0.8, groundTex: PHONE ? 2048 : 4096 },
+  high: { pr: PHONE ? 1.5 : 1.5, msaa: PHONE ? 0 : 4, ao: true, terrainNear: 450, treeRange: 750, treeDensity: 1.0, groundTex: PHONE ? 2048 : 4096 },
 };
 // 'auto' starts at medium on phones / high elsewhere and steps down a tier if the frame rate stays low (see loop)
 let autoTier = PHONE ? 'medium' : 'high';
@@ -72,7 +74,7 @@ async function boot() {
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); document.getElementById('loaderr').style.display = 'block'; document.getElementById('loaderr').innerHTML = 'The graphics context was lost. <a href="?" style="color:#fff">Tap to reload</a>'; document.getElementById('curtain').classList.remove('gone'); try { localStorage.setItem('dd.settings', JSON.stringify({ ...settings, quality: 'low' })); } catch { /* */ } });
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.3, 9000);
-  const post = new Post(renderer); post.setEra(settings.era, quality.lines[settings.era]);
+  const post = new Post(renderer); post.setQuality(quality);
   // value-noise texture for shaders
   {
     const N = 256, d = new Uint8Array(N * N * 4), r = rng(1); for (let i = 0; i < d.length; i++) d[i] = (r() * 255) | 0;
@@ -119,7 +121,7 @@ async function boot() {
       (b.par.kids || (b.par.kids = [])).push(b);
     } }
   { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; U.uLightMap.value = t; }
-  const sky = createSky(scene);
+  const sky = createSky(scene, renderer);
   const terrain = buildTerrain(scene, world, quality);
   setLoad(0.72, 'Laying bricks in Red Square…'); await frame();
 
@@ -206,7 +208,7 @@ async function boot() {
     Object.assign(quality, PRESETS[qName()]);
     if (game.shadows) game.shadows.enabled = qName() !== 'low';
     trees.setRange(quality.treeRange);
-    post.setEra(settings.era, quality.lines[settings.era]);
+    post.setQuality(quality);
   };
   const game = {
     world, terrain, spatial, nav, npcs, player, dubs, settings, tod: TOD, stamps: new Set(), waypoint: null, get touch() { return input.touch; },
@@ -221,8 +223,7 @@ async function boot() {
     dubsInfo: () => { const dx = dubs.x - player.pos.x, dz = dubs.z - player.pos.z; const ang = Math.atan2(dx, -dz) * 180 / Math.PI; const dirs = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']; return { dist: Math.hypot(dx, dz), dir: 'to the ' + dirs[Math.round(((ang + 360) % 360) / 45) % 8], x: dubs.x, z: dubs.z }; },
     setSetting: (k, v) => {
       settings[k] = v; try { localStorage.setItem('dd.settings', JSON.stringify(settings)); } catch { /* */ }
-      if (k === 'era') { post.setEra(v, quality.lines[v]); }
-      if (k === 'quality') { if (v === 'auto') autoTier = PHONE ? 'medium' : 'high'; applyQuality(); post.scale = 1; post.setEra(settings.era, quality.lines[settings.era]); }
+      if (k === 'quality') { if (v === 'auto') autoTier = PHONE ? 'medium' : 'high'; applyQuality(); post.scale = 1; post.setQuality(quality); }
       if (k === 'rain') TOD.rain = +v;
       if (k === 'season') { trees.dispose(); trees = buildTrees(scene, world, spatial, quality, v, false); /* same trunks: keep the first build's colliders */ trees.culler.update(camera, true); game.shadows?.reclassify(); game.season = v; TOD.dayOfYear = { spring: 85, summer: 180, autumn: 290, winter: 350 }[v]; }
       if (k === 'people') { npcs.max = Math.min(+v, npcs.crowd.max); if (npcs.far) npcs.far.max = Math.min(npcs.far.cap, npcs.max * 5); }
@@ -408,7 +409,7 @@ async function boot() {
   const shadows = initShadows(renderer, scene, { size: PHONE ? 1024 : 2048, radius: SHADOW_R, every: PHONE ? 2 : 1, strength: () => 1 - 0.65 * Math.min(1, TOD.rain) });
   shadows.enabled = qName() !== 'low';
   game.shadows = shadows;
-  function render() { shadows.update(camera, player.pos); post.render(scene, camera, U.uNight.value); }
+  function render() { shadows.update(camera, player.pos); post.exposure = TOD.exposure; post.render(scene, camera, U.uNight.value); }
   function loop(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     step(dt); render();
