@@ -18,6 +18,8 @@ export const FILES = [
   'udtowers.js',
   // Main session: Foster School of Business
   'foster.js', 'henry.js', 'meany.js', 'upc.js', 'washington.js',
+  // Real facades, batch 1 (photo-matched replacements for the generic shader boxes)
+  'kane.js', 'odegaard.js', 'gerberding.js', 'allenlib.js', 'quadhalls.js', 'hub.js', 'marygates.js',
 ];
 export async function loadLandmarks() {
   const out = [];
