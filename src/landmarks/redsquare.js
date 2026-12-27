@@ -1,7 +1,8 @@
 // Red Square (Central Plaza): brick paving with granite bands, Barnett Newman's Broken Obelisk, the brick
-// ventilation towers ("campanile"), low concrete seat walls, and the concrete pier colonnade on Kane Hall's face.
+// ventilation towers ("campanile"), and low concrete seat walls
+// (Kane Hall's pier colonnade is part of landmarks/kane.js).
 // Photos used: Commons "Red Square Towers (4048072572)", "Red Square Monoliths - panoramio",
-// "Barnett Newman, Broken Obelisk ... 20060328", "Red Square, University of Washington panorama", "UW Kane Hall 01".
+// "Barnett Newman, Broken Obelisk ... 20060328", "Red Square, University of Washington panorama".
 // Positions: Broken Obelisk and the towers from OSM (node 2677761043, ways 445398675/445398677).
 import { Kit, brickTex, ashlarTex, atlasTex, R } from './suzzallo.js';
 
@@ -131,24 +132,6 @@ export default {
       det.color(0xffffff);
       det.card(a[0] + 0.9, a[1] - 0.9, gy + 6, gy + 20, a[3] + 0.05, R.banner);
       det.card(b[0] + 0.8, b[1] - 0.8, gy + 6, gy + 22, b[3] + 0.05, R.banner);
-    }
-
-    // ---------- Kane Hall: the concrete pier colonnade facing Red Square
-    {
-      const K = building('w26447597');
-      const p0 = [-1.4, -40.9], p1 = [40.9, -19.1];
-      const top = (K ? K.y : 2.1) + (K ? K.h : 12.6);
-      const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
-      stone.frame(p0[0], 0, p0[1], p1[0] - p0[0], p1[1] - p0[1]);
-      const n0 = Math.round(L / 3.6);
-      for (let i = 0; i <= n0; i++) {
-        const u = 0.5 + (L - 1) * i / n0;
-        const g = ground(p0[0] + (p1[0] - p0[0]) * u / L, p0[1] + (p1[1] - p0[1]) * u / L);
-        stone.color(CONC); stone.box(u - 0.4, u + 0.4, g - 0.5, top + 0.2, 0, 1.6, { skip: 'k' });
-        const ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]), ca = Math.cos(ang), sa = Math.sin(ang);
-        ao.addBox(p0[0] + ca * u - sa * 0.8, p0[1] + sa * u + ca * 0.8, 0.8, 1.6, ang, { w: 0.8, s: 0.8 });
-      }
-      stone.color(0xc4bfb5); stone.box(0, L, top - 1.2, top + 0.4, 0, 1.75, { skip: 'k' });
     }
 
     // ---------- meshes
