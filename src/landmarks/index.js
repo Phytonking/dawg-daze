@@ -20,6 +20,8 @@ export const FILES = [
   'foster.js', 'henry.js', 'meany.js', 'upc.js', 'washington.js',
   // Real facades, batch 1 (photo-matched replacements for the generic shader boxes)
   'kane.js', 'odegaard.js', 'gerberding.js', 'allenlib.js', 'quadhalls.js', 'hub.js', 'marygates.js',
+  // batch 2
+  'padelford.js', 'artbuilding.js', 'archhall.js', 'bagley.js', 'paccar.js', 'cse.js', 'aveblocks.js',
 ];
 export async function loadLandmarks() {
   const out = [];

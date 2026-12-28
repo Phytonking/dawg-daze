@@ -88,12 +88,18 @@ export default {
       // dark steel underside band
       box(geo.steel, cxm, czm, eux, euz, EL * 0.3 + 0.1, 3.1, pad + 8.4, pad + 9.0);
     }
-    // 4. Wide concrete steps descending south from the entrance.
-    for (let k = 0; k < 6; k++) {
-      const d0 = 1.5 + k * 0.9, y = pad - 0.18 * (k + 1);
-      const a = F(A, d0), c = F(C, d0), c2 = F(C, d0 + 0.9), a2 = F(A, d0 + 0.9);
-      const pts = [a, c, c2, a2]; let ar = 0; for (let i = 0; i < 4; i++) { const p = pts[i], q = pts[(i + 1) % 4]; ar += p[0] * q[1] - q[0] * p[1]; } if (ar < 0) pts.reverse();
-      prism(geo.concrete, pts, y - 1.5, y + 0.18 - 0.0, geo.concrete);
+    // 4. Wide concrete steps descending south from the entrance, all the way down to the walk (the pad is ~3.5 m above
+    //    the path at the notch mouth: riser count from the ground found a few metres out, each step reaching below grade)
+    {
+      const probe = (d) => { const a = F(A, d), c = F(C, d); return Math.min(ctx.ground(a[0], a[1]), ctx.ground(c[0], c[1]), ctx.ground((a[0] + c[0]) / 2, (a[1] + c[1]) / 2)); };
+      let gEnd = probe(1.5 + 6 * 0.9);
+      const n = Math.max(6, Math.min(24, Math.ceil((pad - gEnd) / 0.17))), rise = Math.max(0.12, (pad - gEnd) / n), run = 0.42;
+      for (let k = 0; k < n; k++) {
+        const d0 = 1.5 + k * run, y = pad - rise * (k + 1);
+        const a = F(A, d0), c = F(C, d0), c2 = F(C, d0 + run), a2 = F(A, d0 + run);
+        const pts = [a, c, c2, a2]; let ar = 0; for (let i = 0; i < 4; i++) { const p = pts[i], q = pts[(i + 1) % 4]; ar += p[0] * q[1] - q[0] * p[1]; } if (ar < 0) pts.reverse();
+        prism(geo.concrete, pts, Math.min(y - 1.5, probe(d0 + run / 2) - 0.5), y + rise, geo.concrete);
+      }
     }
 
     const mats = {
